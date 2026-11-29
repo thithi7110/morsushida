@@ -157,9 +157,6 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .tree .nd.hit text{fill:var(--good)}
 .tree .nd.miss circle,.tree .nd.miss rect{fill:var(--bad);stroke:var(--bad)}
 .tree .nd:hover circle,.tree .nd:hover rect{stroke:var(--brass)}
-.tree .nd.mid{cursor:default}
-.tree .nd.mid circle{fill:var(--brass-d);stroke:none}
-.tree .nd.mid.on circle,.tree .nd.mid.cur circle{fill:var(--brass)}
 .tree .nd.in text{font-family:var(--f-display);font-weight:400;font-size:19px}
 .tree .nd.in.cur text,.tree .nd.in.hit text,.tree .nd.in.miss text{fill:#1b1306}
 @media (max-width:600px){
@@ -169,8 +166,6 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   #s-free{gap:10px}
   #s-free .card{padding:12px}
   #s-free .free-note,#s-free .free-title{display:none}
-  #s-free .row .seg button{padding:5px 9px;font-size:13px}
-  #s-free .row{gap:6px}
   .freeout{min-height:48px;font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -546,7 +541,6 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
         <div class="seg" data-set="freeTable">
           <button data-v="intl">欧文</button>
           <button data-v="wabun">和文</button>
-          <button data-v="num">数記号</button>
         </div>
       </div>
       <p class="sub free-note">打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。<span id="f-est"></span></p>
@@ -600,7 +594,6 @@ const WABUN={'イ':'.-','ロ':'.-.-','ハ':'-...','ニ':'-.-.','ホ':'-..','ヘ'
 'ヱ':'.--..','ヒ':'--..-','モ':'-..-.','セ':'.---.','ス':'---.-','ン':'.-.-.','゛':'..','゜':'..--.','ー':'.--.-'};
 const TABLES={intl:INTL,wabun:WABUN};
 const REV={};for(const k in TABLES){REV[k]={};for(const [c,m] of Object.entries(TABLES[k]))REV[k][m]=c;}
-REV.num=Object.fromEntries(Object.entries(REV.intl).filter(([m,c])=>!/^[A-Z]$/.test(c))); // 自由練習の数字・記号ツリー用（解読は欧文の表）
 const codeHTML=(code,ok=0,bad=false)=>'<span class="code">'+[...code].map((c,i)=>`<i class="${c==='.'?'d':'h'}${bad?' ng':i<ok?' ok':''}"></i>`).join('')+'</span>';
 
 /* ---------- お題 ---------- */
@@ -686,7 +679,7 @@ function markUp(){E.on=false;E.offT=performance.now();toneOff();E.trace.push({t:
 function addEl(el){if(screen==='game'&&G.running){const w=active();if(w)w.bad=false}E.buf+=el;renderBuf()}
 function schedChar(ms){clearTimeout(E.ct);E.ct=setTimeout(finishChar,ms)}
 function anyDown(){clearTimeout(E.ct);clearTimeout(E.wt);clearTimeout(E.pt)}
-function curTable(){return screen==='free'?(S.freeTable==='num'?'intl':S.freeTable):(screen==='game'?G.table:(S.level==='wabun'?'wabun':'intl'))}
+function curTable(){return screen==='free'?S.freeTable:(screen==='game'?G.table:(S.level==='wabun'?'wabun':'intl'))}
 function finishChar(){
  if(!E.buf)return;
  let code=E.buf;E.buf='';
@@ -1201,9 +1194,8 @@ const TREE_POS={
  '-..-':[232,1229,-1],'-..':[398,1229,-1],'.--':[491,1229,1],'.--.':[636,1229,1],
  '-...':[398,1320,-1],'.---':[491,1320,1],
 };
-/* 符号ツリー（和文・数字と記号）：欧文と同じ決まりで伸ばす。右半分（ヘから先）は短点で右・長点で下、左半分（ムから先）は長点で左・短点で下。
-   下へ伸ばす枝は、横へ伸びた枝と重ならないいちばん上の段に置く。文字が多いので、文字は丸や四角の中に書く。
-   数字と記号のツリーは、途中の符号（英字）を文字なしの小さな点で描く */
+/* 符号ツリー（和文）：欧文と同じ決まりで伸ばす。右半分（ヘから先）は短点で右・長点で下、左半分（ムから先）は長点で左・短点で下。
+   下へ伸ばす枝は、横へ伸びた枝と重ならないいちばん上の段に置く。文字が多いので、文字は丸や四角の中に書く */
 function treeShape(rev,c,h,v,d){
  const has=k=>Object.keys(rev).some(x=>x.startsWith(k));
  const cells={[c]:[0,0]};
@@ -1215,8 +1207,8 @@ function treeShape(rev,c,h,v,d){
  }
  return cells;
 }
-function gridLayout(tb){
- const rev=REV[tb],SX=50,SY=48,pos={};
+function wabunLayout(){
+ const rev=REV.wabun,SX=50,SY=48,pos={};
  for(const [k,[x,y]] of Object.entries(treeShape(rev,'.','.','-',1)))pos[k]=[(x+.6)*SX,y*SY];
  for(const [k,[x,y]] of Object.entries(treeShape(rev,'-','-','.',-1)))pos[k]=[(x-.6)*SX,y*SY];
  const xs=Object.values(pos).map(p=>p[0]),ys=Object.values(pos).map(p=>p[1]);
@@ -1229,10 +1221,10 @@ function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
  const tb=S.freeTable;
- $('#tree-legend').textContent=tb==='num'?'○＝短点で終わる　□＝長点で終わる　・＝途中（英字）':'○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
+ $('#tree-legend').textContent='○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
  if(treeKey===tb){paintTree();fitTree();return}
  treeKey=tb;
- const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=gridLayout(tb)),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
+ const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
  let ed='',nd='';
  for(const c in L.pos){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
  ed+=`<line class="ed tick" data-c="" x1="${R[0]}" y1="${R[1]-34}" x2="${R[0]}" y2="${R[1]}"/>`;
@@ -1241,8 +1233,6 @@ function renderTree(){
   if(intl){
    const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
    nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(ch)}</text></g>`;
-  }else if(!ch){
-   nd+=`<g class="nd mid" data-c="${c}"><circle cx="${x}" cy="${y}" r="6"/></g>`;
   }else{
    const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="17"/>`:`<rect x="${x-21}" y="${y-14}" width="42" height="28" rx="4"/>`;
    nd+=`<g class="nd in" data-c="${c}">${shape}<text x="${x}" y="${y}">${esc(ch)}</text></g>`;
@@ -1257,7 +1247,7 @@ function fitTree(){
  t.style.height='';
  if(screen!=='free'||!S.freeTree)return;
  const h=t.getBoundingClientRect().height,over=document.documentElement.scrollHeight-innerHeight;
- if(over>0)t.style.height=Math.max(220,Math.floor(h-over-1))+'px';
+ if(over>0)t.style.height=Math.max(220,h-over)+'px';
 }
 addEventListener('resize',()=>{if(screen==='free')renderTree()});
 // 打った符号の、ツリーにあるいちばん深い位置
@@ -1278,7 +1268,7 @@ function treeHit(code,ok){
  treeFlashT=setTimeout(()=>{treeFlash=null;paintTree()},700);
  paintTree();
 }
-$('#tree').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.dataset.c&&!g.classList.contains('mid'))playCodes([g.dataset.c])});
+$('#tree').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.dataset.c)playCodes([g.dataset.c])});
 $('#go-free').onclick=()=>{audio();show('free')};
 $('#f-back').onclick=()=>show('home');
 $('#f-clear').onclick=()=>{freeText='';renderFree()};
