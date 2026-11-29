@@ -937,11 +937,13 @@ $('#m-clear').onclick=()=>{menuRx='';$('#m-rx').textContent=''};
 /* ---------- ゲーム ---------- */
 const G={running:false,slips:[]};
 /* 寿司の絵（オリジナルSVG） */
+// ネタごとに値段を決めておく（安い順）。皿の料金を計算したら、いちばん近い値段のネタを流す
 const NETA={
- maguro:{name:'まぐろ',img:'maguro'},salmon:{name:'サーモン',img:'salmon'},tamago:{name:'たまご',img:'tamago'},
- ebi:{name:'えび',img:'ebi'},ika:{name:'いか',img:'ika'},hamachi:{name:'はまち',img:'hamachi'},
- ikura:{name:'いくら',img:'ikura-gunkan'},kappa:{name:'かっぱ巻',img:'kappa-maki'},ootoro:{name:'大とろ',img:'otoro'},
+ kappa:{name:'かっぱ巻',img:'kappa-maki',price:30},tamago:{name:'たまご',img:'tamago',price:50},ika:{name:'いか',img:'ika',price:70},
+ ebi:{name:'えび',img:'ebi',price:100},salmon:{name:'サーモン',img:'salmon',price:130},hamachi:{name:'はまち',img:'hamachi',price:170},
+ maguro:{name:'まぐろ',img:'maguro',price:220},ikura:{name:'いくら',img:'ikura-gunkan',price:260},ootoro:{name:'大とろ',img:'otoro',price:400},
 };
+const netaFor=fee=>Object.keys(NETA).reduce((a,k)=>Math.abs(Math.log(NETA[k].price/fee))<Math.abs(Math.log(NETA[a].price/fee))?k:a);
 const PLATES=[[90,'white'],[150,'yellow'],[260,'red'],[99999,'black-gold']];
 const dishHTML=(kind,plate)=>`<img class="plate" src="assets/img/plate-${plate[1]}.webp" alt=""><img class="neta" src="assets/img/sushi-${NETA[kind].img}.webp" alt="${NETA[kind].name}">`;
 function fx(name,rect,cls){
@@ -1006,18 +1008,18 @@ function startGame(){
 }
 function spawn(p0){
  const text=pickWord(G.level),{glyphs,units}=buildUnits(text,G.table);
- const urgent=G.seq>1&&Math.random()<.14;
- const kinds=Object.keys(NETA).filter(k=>k!=='ootoro'),kind=urgent?'ootoro':rnd(kinds);
- const fee=Math.max(30,Math.round((20+15*units.length)*S.wpm/12/10)*10)*(G.level==='wabun'?1.2:1)*(1+(G.lv-1)*.1); // 速くなるほど少し高い皿
+ const lucky=G.seq>1&&Math.random()<.14; // たまに料金2倍の皿（高いネタになる）
+ const fee=Math.max(30,Math.round((20+15*units.length)*S.wpm/12/10)*10)*(G.level==='wabun'?1.2:1)*(1+(G.lv-1)*.1)*(lucky?2:1); // 速くなるほど少し高い皿
+ const kind=netaFor(fee),urgent=kind==='ootoro';
  const el=document.createElement('div');el.className='tg'+(urgent?' urgent':'');
- const s={id:G.seq++,kind,text,glyphs,units,idx:0,missed:false,p:p0||0,fee:Math.round(fee/10)*10,urgent,el,state:'belt',hintFor:-1};
+ const s={id:G.seq++,kind,text,glyphs,units,idx:0,missed:false,p:p0||0,fee:NETA[kind].price,urgent,el,state:'belt',hintFor:-1};
  $('#g-belt').appendChild(el);G.slips.push(s);renderSlip(s);
  return s;
 }
 function renderSlip(s){
  const doneG=new Set(s.units.filter(u=>u.i<s.idx).map(u=>u.g));
  const allDone=g=>s.units.filter(u=>u.g===g).every(u=>u.i<s.idx);
- const price=s.fee*(s.urgent?2:1),plate=PLATES.find(p=>price<=p[0]);
+ const price=s.fee,plate=PLATES.find(p=>price<=p[0]);
  if(!s.svg)s.el.innerHTML=`<div class="dish">${dishHTML(s.kind,plate)}</div><div class="tag"><div class="h"><span>${NETA[s.kind].name}</span><b>${yen(price)}</b></div><div class="w"></div></div>`,s.svg=true;
  s.el.querySelector('.w').innerHTML=s.glyphs.map((g,gi)=>allDone(gi)?`<i>${ez(g)}</i>`:ez(g)).join('');
 }
@@ -1083,7 +1085,7 @@ function laneUp(){
 function completeSlip(w){
  w.state='done';G.done++;laneUp();
  const perfect=!w.missed,mult=perfect?1+Math.min(G.streak,10)*.1:1;
- const earned=Math.round(w.fee*(w.urgent?2:1)*mult/10)*10;
+ const earned=Math.round(w.fee*mult/10)*10;
  G.sales+=earned;if(w.urgent)G.urgentDone++;
  if(perfect){
   G.perfect++;G.streak++;G.maxStreak=Math.max(G.maxStreak,G.streak);addBonus(1);
