@@ -262,6 +262,7 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
   #s-game .gamebar{justify-content:flex-end}
   #s-game .count{font-size:64px}
 }
+.home-credit{margin:14px 0 0;font-size:11px;line-height:1.6;color:var(--muted);opacity:.85}
 </style>
 <style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 </head>
@@ -288,6 +289,7 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
         <button class="btn" id="open-chart">符号表</button>
       </div>
       <p class="sub">パソコンは Enter キーでも始められます。</p>
+      <p class="home-credit">タイピングゲームの名作「寿司打」へのリスペクトをこめて作った、非公式のモールス練習ゲームです。</p>
     </div>
   </section>
 
@@ -592,8 +594,8 @@ function playText(text,tk){
 function beep(f,ms){if(!audio())return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;const t=ac.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl(),t+.005);g.gain.setValueAtTime(lvl(),t+ms/1000);g.gain.linearRampToValueAtTime(0,t+ms/1000+.01);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000+.05)}
 
 /* ---------- 電鍵エンジン ---------- */
-const E={on:false,offT:0,elStart:0,elLd:1,buf:'',ct:null,wt:null,dot:false,dash:false,Q:[],uu:U(),rg:{1:U(),3:U()},lp:0,ld:1,lpUser:false,relT:0,squeezed:false,busy:false,last:'-',kt:null,sDown:false,sT0:0,dotEst:U(),trace:[],labels:[]};
-const unitEst=()=>S.keyType==='straight'?(S.adaptive?E.dotEst:U()):Math.max(rThresh(1),pThresh())/2;
+const E={on:false,offT:0,elStart:0,elLd:1,buf:'',ct:null,wt:null,dot:false,dash:false,Q:[],uu:U(),I:{1:2*U(),3:4*U()},In:{1:0,3:0},R:1.2*U(),lp:0,ld:1,lpUser:false,relT:0,squeezed:false,busy:false,last:'-',kt:null,sDown:false,sT0:0,dotEst:U(),trace:[],labels:[]};
+const unitEst=()=>S.keyType==='straight'?(S.adaptive?E.dotEst:U()):E.I[1]/2;
 function markDown(){E.on=true;toneOn();E.trace.push({t:performance.now(),d:true});setPk(true)}
 function markUp(){E.on=false;E.offT=performance.now();toneOff();E.trace.push({t:performance.now(),d:false});setPk(false)}
 function addEl(el){if(screen==='game'&&G.running){const w=active();if(w)w.bad=false}E.buf+=el;renderBuf()}
@@ -627,8 +629,16 @@ function emitChar(code){
  onChar(ch,code);
 }
 /* パドル：押した回数ぶん符号をためる（取りこぼさない）。文字の区切りは手の動きの間合いで判定し、音は後から追いかけて鳴らす */
-const pThresh=()=>2*E.uu*S.gap;                                   // 手の速さで見た「符号の終わり」からの間合い
-const rThresh=ld=>Math.max(E.rg[ld||E.ld]*(1+S.gap),40); // 離してから次を押すまでの間合い（短点の後・長点の後で別々に学習）
+/* 文字の区切り：次の2つがそろったら次の文字。
+   1) 前の符号を押してから次を押すまでの間隔が、いつもの間隔＋余白より長い。
+      間隔は「短点の後」「長点の後」で別々に、その人の打ち方から学習する（E.I）。
+   2) 手を離してから次を押すまでが、文字の中でのいつもの間（E.R、短点の後で学習）の1.8倍より長い。
+      ゆっくり長押しで打つ人が、符号ごとにバラバラにされないようにするため。 */
+const relThr=()=>Math.max(40,E.R*1.8);
+const charMargin=()=>Math.max(40,E.I[1]*.45*S.gap);
+const ivEst=ld=>ld===3?(E.In[3]?Math.min(E.I[3],E.I[1]*2.2):E.I[1]*2):E.I[1]; // 長点の後はまだ学習していなければ短点の後の2倍、学習後も2.2倍までに抑える
+const charLimit=()=>E.lpUser?ivEst(E.ld)+charMargin():(E.ld+1)*U()+U()*1.2*S.gap;
+function resetPaddleEst(){E.I={1:2*U(),3:4*U()};E.In={1:0,3:0};E.R=1.2*U();E.uu=U()}
 // 押した瞬間に音を出す。前の音が鳴っていたら切る（音を後追いで鳴らさない）
 function pushEl(el,queued){
  E.last=el;addEl(el);
@@ -649,9 +659,16 @@ function paddle(which,down){
   anyDown();
   if(!other&&E.buf&&E.lp){
    // 前の符号が「手の速さ」で終わるはずの時刻からの間合いで区切りを判定
-   const rel=t-E.relT,gap=t-Math.max(E.relT,E.lp+E.ld*E.uu);
-   if(rel>rThresh()&&gap>pThresh())finishChar();
-   else if(E.lpUser&&rel<rThresh()*.75){/* 区切りに近い間合いは学習に使わない */E.uu=Math.min(U()*3,Math.max(15,E.uu*.5+(t-E.lp)/(E.ld+1)*.5));E.rg[E.ld]=Math.min(U()*6,Math.max(10,E.rg[E.ld]*.5+rel*.5))}
+   const iv=t-E.lp,rel=t-E.relT,ivOver=iv>charLimit();
+   if(ivOver&&(!E.lpUser||rel>relThr()))finishChar();
+   else if(E.lpUser){
+    if(E.ld===1&&E.relT>E.lp){const k=rel<E.R?.5:.3;E.R=Math.min(U()*3,Math.max(20,E.R*(1-k)+rel*k))}
+   }
+   if(!ivOver&&E.lpUser&&E.buf){ // 文字の中の間隔として学習（速くなるのはすぐ、遅くなるのはゆっくり追従）
+    const k=!E.In[E.ld]?.8:iv<E.I[E.ld]?.75:.35,lo=E.ld===1?30:60,hi=(E.ld+1)*U()*2;
+    E.I[E.ld]=Math.min(hi,Math.max(lo,E.I[E.ld]*(1-k)+iv*k));
+    E.In[E.ld]++;E.uu=E.I[1]/2;
+   }
   }
   E.lp=t;E.ld=which==='.'?1:3;E.lpUser=true;
   pushEl(which,other); // 両方握っているときはエレキーどおり順番に鳴らす
@@ -659,7 +676,7 @@ function paddle(which,down){
   E.relT=t;
   if(S.iambic==='B'&&E.squeezed)pushEl(E.last==='.'?'-':'.',true);
   E.squeezed=false;
-  schedChar(Math.max(rThresh(),Math.max(0,E.lp+E.ld*E.uu-t)+pThresh()));
+  schedChar(Math.max(30,E.lp+charLimit()-t,relThr()));
  }
 }
 function playNext(){
@@ -766,7 +783,7 @@ function bindSegs(){
   seg.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return;
    let v=b.dataset.v;if(type==='num')v=+v;if(type==='bool')v=v==='true';
-   if(k==='preset'){Object.assign(S,PRESETS[v]);E.dotEst=U();E.uu=U();E.rg={1:U(),3:U()}}
+   if(k==='preset'){Object.assign(S,PRESETS[v]);E.dotEst=U();resetPaddleEst()}
    S[k]=v;S.preset=presetMatch();save();applySettings();
   });
  });
@@ -783,7 +800,7 @@ function applySettings(){
  if(screen==='free')renderFree();
 }
 for(const id of ['wpm','gap','freq','vol']){
- $('#'+id).addEventListener('input',e=>{S[id]=+e.target.value;S.preset=presetMatch();if(id==='wpm'){E.dotEst=U();E.uu=U();E.rg={1:U(),3:U()}}save();applySettings()});
+ $('#'+id).addEventListener('input',e=>{S[id]=+e.target.value;S.preset=presetMatch();if(id==='wpm'){E.dotEst=U();resetPaddleEst()}save();applySettings()});
 }
 const KEYNAME={Space:'Space',ControlLeft:'左Ctrl',ControlRight:'右Ctrl',ArrowLeft:'←',ArrowRight:'→',BracketLeft:'[',BracketRight:']',ShiftLeft:'左Shift',ShiftRight:'右Shift',AltLeft:'左Alt',AltRight:'右Alt',Period:'.',Slash:'/',Comma:','};
 const kn=c=>KEYNAME[c]||c.replace(/^Key|^Digit/,'');
