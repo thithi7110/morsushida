@@ -120,8 +120,10 @@ canvas.tape{width:100%;height:100%;display:block}
 /* 画面上の電鍵 */
 .padkeys{display:flex;gap:12px;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .pk{flex:1;max-width:220px;height:84px;border-radius:12px;border:1px solid var(--brass-d);background:linear-gradient(#2a4f57,#1b3f47);
-  font-family:var(--f-mono);font-size:30px;color:var(--brass);touch-action:none;-webkit-tap-highlight-color:transparent}
-.pk small{display:block;font-size:11px;color:var(--muted);font-family:var(--f-body)}
+  font-family:var(--f-mono);font-size:30px;color:var(--brass);touch-action:none;-webkit-tap-highlight-color:transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1}
+.pk .code{line-height:1;display:flex;align-items:center;height:14px}
+.pk small{display:block;font-size:11px;line-height:1.2;color:var(--muted);font-family:var(--f-body)}
 .pk.on{background:var(--brass);color:#2a1d07}
 .pk.on small{color:#5a3f12}
 .pk.straight{max-width:460px}
