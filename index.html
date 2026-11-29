@@ -190,13 +190,29 @@ body[data-screen="game"]{background-image:linear-gradient(rgba(12,30,33,.72),rgb
 body[data-screen="result"]{background-image:linear-gradient(rgba(12,30,33,.66),rgba(12,30,33,.82)),url(assets/img/bg-result.webp)}
 details.adv{background:rgba(21,51,58,.6);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
 details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
-.home{min-height:calc(100dvh - 140px);display:flex;align-items:center;justify-content:center}
-.home-card{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:28px 22px;width:min(100%,460px)}
-.home-chef{width:120px;height:120px}
-.btn.primary.big{font-size:26px;padding:18px 40px;width:100%;border-radius:14px}
-.home-sum{margin:0;color:var(--fg);font-size:14px}
-.home-best{margin:0;font-family:var(--f-mono);color:var(--brass);font-size:13px;min-height:1em}
+.home{flex:1;display:flex;align-items:center;justify-content:center}
+body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:20px}
+.home-card{display:flex;flex-direction:column;align-items:stretch;gap:14px;background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:22px 22px 16px;width:min(100%,520px)}
+.pick-label{color:var(--muted);font-size:12.5px;letter-spacing:.12em;margin:0 0 6px 2px}
+.pick-label span{letter-spacing:0;margin-left:4px;color:var(--brass)}
+.seg.fill{display:grid;grid-template-columns:repeat(var(--n),1fr)}
+.seg.fill button{text-align:center;padding:8px 4px;font-size:15px;font-weight:500}
+.seg.fill button small{font-size:11px;font-weight:400;white-space:nowrap}
+.btn.primary.big{font-size:26px;padding:14px 40px;width:100%;border-radius:14px;margin-top:4px;position:relative}
+.go-kbd{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--f-mono);font-size:11px;font-weight:500;padding:1px 6px;border:1px solid rgba(42,29,7,.45);border-radius:5px;opacity:.7}
+@media (hover:none){.go-kbd{display:none}}
+.home-sum{margin:0;color:var(--fg);font-size:13.5px;text-align:center}
+.home-best{font-family:var(--f-mono);color:var(--brass);font-size:13px}
 .home-sub{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+@media (max-width:600px){
+  body[data-screen="home"] .wrap{padding-block:12px}
+  body[data-screen="home"] header.top{margin-bottom:10px}
+  body[data-screen="home"] .logo-sub{display:none}
+  .home-card{padding:16px 12px 12px;gap:11px}
+  .seg.fill button{font-size:14px;padding:7px 2px}
+  .seg.fill button small{font-size:10px}
+  .btn.primary.big{font-size:22px;padding:12px}
+}
 .settings-top{justify-content:space-between;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(12,30,33,.92);padding:8px;border-radius:10px}
 .lv{position:absolute;left:52px;top:8px;z-index:4;font-family:var(--f-mono);font-weight:600;font-size:13px;padding:2px 8px;border-radius:6px;background:rgba(12,30,33,.8);color:var(--brass)}
 .lv.up{animation:lvup .9s ease-out}
@@ -264,8 +280,6 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
   #s-game .count{font-size:64px}
 }
 .ver{font-family:var(--f-mono);font-size:12px;color:var(--muted);align-self:center}
-.home-level{justify-content:center}
-.home-level button{text-align:center;padding:7px 14px}
 .stat.pen b{animation:pen .6s ease-out}
 @keyframes pen{0%{color:var(--bad);transform:scale(1.15)}100%{transform:none}}
 .lastcount{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;
@@ -274,7 +288,7 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
 @keyframes lastpop{0%{transform:scale(1.5);opacity:.9}30%{transform:scale(1);opacity:.6}100%{opacity:.25}}
 #s-game.hurry .timebar i{background:var(--bad)}
 #s-game.hurry #g-left{color:var(--bad)}
-.home-credit{margin:14px 0 0;font-size:11px;line-height:1.6;color:var(--muted);opacity:.85}
+.home-credit{margin:0;font-size:11px;line-height:1.6;color:var(--muted);opacity:.85;text-align:center}
 </style>
 <style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 </head>
@@ -291,21 +305,38 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
   <!-- ホーム -->
   <section class="screen home" id="s-home" hidden>
     <div class="home-card">
-      <img class="home-chef" src="assets/img/chef.webp" alt="">
-      <div class="seg preset home-level" data-set="preset" role="group" aria-label="レベル">
-        <button data-v="easy">はじめて</button>
-        <button data-v="normal">なれてきた</button>
-        <button data-v="hard">上級</button>
+      <div class="pick" role="group" aria-label="レベル">
+        <div class="pick-label">レベル<span id="preset-custom" hidden>（いまは詳細設定で調整したカスタム）</span></div>
+        <div class="seg fill" data-set="preset" style="--n:3">
+          <button data-v="easy">はじめて<small>ゆっくり</small></button>
+          <button data-v="normal">なれてきた<small>ふつう</small></button>
+          <button data-v="hard">上級<small>はやい</small></button>
+        </div>
       </div>
-      <button class="btn primary big" id="go">はじめる</button>
-      <p class="home-sum" id="home-sum"></p>
-      <p class="home-best" id="best"></p>
+      <div class="pick" role="group" aria-label="お題">
+        <div class="pick-label">お題</div>
+        <div class="seg fill" data-set="level" style="--n:4">
+          <button data-v="char">1文字<small>A・7</small></button>
+          <button data-v="short">単語<small>CQ・73</small></button>
+          <button data-v="long">長文<small>JA1ABC</small></button>
+          <button data-v="wabun">和文<small>サクラ</small></button>
+        </div>
+      </div>
+      <div class="pick" role="group" aria-label="コース">
+        <div class="pick-label">コース</div>
+        <div class="seg fill" data-set="course" data-type="num" style="--n:3">
+          <button data-v="60">並<small>¥1,000・60秒</small></button>
+          <button data-v="90">上<small>¥2,000・90秒</small></button>
+          <button data-v="120">特上<small>¥3,500・120秒</small></button>
+        </div>
+      </div>
+      <button class="btn primary big" id="go">はじめる<kbd class="go-kbd">Enter</kbd></button>
+      <p class="home-sum"><span id="home-sum"></span> <span class="home-best" id="best"></span></p>
       <div class="home-sub">
         <button class="btn" id="open-settings">⚙ 設定</button>
         <button class="btn" id="go-free">自由練習</button>
         <button class="btn" id="open-chart">符号表</button>
       </div>
-      <p class="sub">パソコンは Enter キーでも始められます。</p>
       <p class="home-credit">タイピングゲームの名作「寿司打」へのリスペクトをこめて作った、非公式のモールス練習ゲームです。</p>
     </div>
   </section>
@@ -316,44 +347,18 @@ details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
       <button class="btn" id="back-home">← ホーム</button>
       <button class="btn primary" id="go2">この設定ではじめる</button>
     </div>
-    <div class="grid">
-      <div class="card">
-        <h2>レベル</h2>
-        <div class="seg preset" data-set="preset">
-          <button data-v="easy">はじめて<small>ゆっくり打ってOK・ヒントあり</small></button>
-          <button data-v="normal">なれてきた<small>ふつうの速さ</small></button>
-          <button data-v="hard">上級<small>速い・ヒントなし</small></button>
-        </div>
-        <p class="sub" id="preset-note"></p>
-        <h2 style="margin-top:16px">電鍵</h2>
-        <div class="seg" data-set="keyType">
-          <button data-v="paddle"><img class="keyimg" src="assets/img/paddle-key.webp" alt="">パドル<small>2接点・エレキー（ヤンビック）</small></button>
-          <button data-v="straight"><img class="keyimg" src="assets/img/straight-key.webp" alt="">ストレート<small>縦振り電鍵・押す長さで判定</small></button>
-        </div>
+    <div class="card">
+      <h2>電鍵</h2>
+      <div class="seg" data-set="keyType">
+        <button data-v="paddle"><img class="keyimg" src="assets/img/paddle-key.webp" alt="">パドル<small>2接点・エレキー（ヤンビック）</small></button>
+        <button data-v="straight"><img class="keyimg" src="assets/img/straight-key.webp" alt="">ストレート<small>縦振り電鍵・押す長さで判定</small></button>
       </div>
-
-      <div class="card">
-        <h2>お題とコース</h2>
-        <div class="seg" data-set="level">
-          <button data-v="char">1文字<small>A–Z・0–9</small></button>
-          <button data-v="short">短い単語<small>CQ・73・THE</small></button>
-          <button data-v="long">長文・コール<small>STATION・JA1ABC</small></button>
-          <button data-v="wabun">和文<small>サクラ・テレビ</small></button>
-        </div>
-        <div class="opt-label">コース（食べた金額がコース料金を超えればお得）</div>
-        <div class="seg" data-set="course" data-type="num">
-          <button data-v="60">並 <span class="course-price">¥1,000</span><small>60秒</small></button>
-          <button data-v="90">上 <span class="course-price">¥2,000</span><small>90秒</small></button>
-          <button data-v="120">特上 <span class="course-price">¥3,500</span><small>120秒</small></button>
-        </div>
-
-      </div>
-
-
+      <p class="sub">レベル・お題・コースはホーム画面で選びます。</p>
     </div>
 
     <details class="adv" id="adv">
       <summary>詳細設定（速さ・区切り・音・キー割り当て）</summary>
+      <p class="sub">速さや判定を変えると、レベルは「カスタム」になります。</p>
       <div class="grid" style="margin-top:12px">
       <div class="card">
         <h2>判定とヒント</h2>
@@ -791,14 +796,13 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.0.0';
+const VERSION='v0.0.1';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
  normal:{wpm:15,gap:1,hint:'miss',lane:'normal',lenient:true,adaptive:true},
  hard:{wpm:20,gap:0.9,hint:'none',lane:'fast',lenient:false,adaptive:true},
 };
-const PRESET_NOTE={easy:'10 WPM・文字の区切りを長めに待ちます。文字の途中で手が止まってもミスになりません。レーンはゆっくりです。',normal:'15 WPM・ヒントはミスしたときだけ出ます。',hard:'20 WPM・ヒントなし。間があいたらその時点で判定します。',custom:'詳細設定で調整した設定です。'};
 function presetMatch(){for(const [k,v] of Object.entries(PRESETS))if(Object.entries(v).every(([a,b])=>S[a]===b))return k;return 'custom'}
 function bindSegs(){
  $$('.seg[data-set]').forEach(seg=>{
@@ -813,7 +817,7 @@ function bindSegs(){
 }
 function applySettings(){
  $$('.seg[data-set]').forEach(seg=>{const k=seg.dataset.set;seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v)===String(S[k])))});
- $('#preset-note').textContent=PRESET_NOTE[S.preset]||'';
+ $('#preset-custom').hidden=S.preset!=='custom';
  $('#opt-paddle').hidden=S.keyType!=='paddle';$('#opt-straight').hidden=S.keyType!=='straight';
  for(const id of ['wpm','gap','freq','vol'])$('#'+id).value=S[id];
  $('#wpm-o').textContent=S.wpm+' WPM';$('#gap-o').textContent='×'+(+S.gap).toFixed(1);$('#freq-o').textContent=S.freq+' Hz';$('#vol-o').textContent=Math.round(S.vol*100)+'%';
@@ -1105,16 +1109,14 @@ $('#go').onclick=startGame;
 $('#go2').onclick=startGame;
 $('#open-settings').onclick=()=>show('menu');
 $('#back-home').onclick=()=>show('home');
-const PRESET_NAME={easy:'はじめて',normal:'なれてきた',hard:'上級',custom:'カスタム'};
 function renderHome(){
- const c=COURSES[S.course]||COURSES[60];
- $('#home-sum').textContent=`${PRESET_NAME[S.preset]||''} ・ ${S.keyType==='paddle'?'パドル':'ストレート'} ・ ${LEVELNAME[S.level]} ・ ${c.name}コース ${yen(c.price)}`;
+ $('#home-sum').textContent=`電鍵：${S.keyType==='paddle'?'パドル':'ストレート'}`;
 }
 $('#r-again').onclick=startGame;
 $('#r-menu').onclick=()=>show('home');
 function renderBest(){
  const l=store.get('morseuchi.rank',{})[`${S.keyType}-${S.level}-${S.course}`];
- $('#best').textContent=l&&l.length?`この条件の自己ベスト ${yen(l[0].yen)}`:'';
+ $('#best').textContent=l&&l.length?`・ 自己ベスト ${yen(l[0].yen)}`:'';
 }
 
 /* ---------- 自由練習 ---------- */
