@@ -142,23 +142,19 @@ canvas.tape{width:100%;height:100%;display:block}
 input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:8px 10px;font-family:var(--f-mono);font-size:14px;flex:1;min-width:0}
 
 /* 符号ツリー */
-.tree{display:block;width:100%;height:auto;margin-top:6px;user-select:none;-webkit-user-select:none}
-.tree .ed{stroke:var(--line);stroke-width:2;fill:none}
-.tree .ed.dah{stroke-dasharray:7 4}
-.tree .ed.on{stroke:var(--brass);stroke-width:3}
+.tree{display:block;width:100%;max-width:460px;height:auto;margin:8px auto 0;user-select:none;-webkit-user-select:none}
+.tree .ed{stroke:var(--brass-d);stroke-width:4}
+.tree .ed.on{stroke:var(--brass);stroke-width:6}
 .tree .nd{cursor:pointer}
-.tree .nd circle{fill:var(--panel-2);stroke:var(--line);stroke-width:1.5}
-.tree .nd text{fill:var(--fg);font-family:var(--f-display);text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.tree .nd.empty{opacity:.45}
-.tree .nd.empty circle{fill:none;stroke-dasharray:2 3}
-.tree .nd.root circle{fill:var(--line)}
-.tree .nd.on circle{stroke:var(--brass);stroke-width:2.5}
-.tree .nd.cur circle{fill:var(--brass);stroke:var(--brass)}
-.tree .nd.cur text{fill:#2a1d07}
-.tree .nd.hit circle{fill:var(--good);stroke:var(--good)}
-.tree .nd.hit text{fill:#0f2427}
-.tree .nd.miss circle{fill:var(--bad);stroke:var(--bad)}
-.tree .nd:hover circle{stroke:var(--brass-d)}
+.tree .nd circle,.tree .nd rect{fill:var(--panel-2);stroke:var(--brass-d);stroke-width:4}
+.tree .nd text{fill:var(--fg);font-family:var(--f-mono);font-weight:700;font-size:24px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tree .nd.on circle,.tree .nd.on rect{stroke:var(--brass)}
+.tree .nd.cur circle,.tree .nd.cur rect{fill:var(--brass);stroke:var(--brass)}
+.tree .nd.cur text,.tree .nd.hit text{fill:var(--brass)}
+.tree .nd.hit circle,.tree .nd.hit rect{fill:var(--good);stroke:var(--good)}
+.tree .nd.hit text{fill:var(--good)}
+.tree .nd.miss circle,.tree .nd.miss rect{fill:var(--bad);stroke:var(--bad)}
+.tree .nd:hover circle,.tree .nd:hover rect{stroke:var(--brass)}
 @media (max-width:600px){
   body[data-screen="free"] .logo-sub{display:none}
   body[data-screen="free"] header.top{margin-bottom:10px}
@@ -169,7 +165,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   .freeout{min-height:48px;font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11.5px;margin-top:4px}
-  #s-free:has(#tree-body:not([hidden])) .tape-wrap{display:none}
+  #s-free:has(#tree-body:not([hidden]) #tree:not([hidden])) .tape-wrap{display:none}
 }
 
 /* 符号表 */
@@ -1175,39 +1171,45 @@ let freeText='';
 function freeAppend(c){if(c===' '&&(freeText===''||freeText.endsWith(' ')))return;freeText+=c;renderFree()}
 function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></span>';updateEst();renderTree()}
 
-/* 符号ツリー：根から短点で左（縦長の画面では上）、長点で右（下）へ進む。4つ目の符号まで描く */
+/* 符号ツリー（欧文）：上の段の真ん中がスタート。右へ E・I・S・H、左へ T・M・O と並び、そこから下へ枝が伸びる。
+   丸は短点で終わる文字、四角は長点で終わる文字。座標は [x, y, ラベルの向き(-1=左上, 1=右上)] */
 const TREE_DEPTH=4;
+const TREE_ROOT=[440,722];
+const TREE_POS={
+ '-':[398,722,-1],'--':[315,722,-1],'---':[232,722,-1],
+ '.':[491,722,1],'..':[564,722,1],'...':[636,722,1],'....':[709,722,1],
+ '--.-':[232,823,-1],'--.':[315,823,-1],'..-':[564,823,1],'...-':[636,823,1],
+ '--..':[315,925,-1],'..-.':[564,925,1],
+ '-.--':[232,1027,-1],'-.-':[315,1027,-1],'-.':[398,1027,-1],'.-':[491,1027,1],'.-.':[636,1027,1],'.-..':[709,1027,1],
+ '-.-.':[315,1128,-1],
+ '-..-':[232,1229,-1],'-..':[398,1229,-1],'.--':[491,1229,1],'.--.':[636,1229,1],
+ '-...':[398,1320,-1],'.---':[491,1320,1],
+};
 let treeKey='',treeFlash=null,treeFlashT=null;
 function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
- const narrow=$('#tree').getBoundingClientRect().width<520||innerWidth<600;
- const key=S.freeTable+(narrow?'n':'w');
- if(key===treeKey){paintTree();return}
- treeKey=key;
- const rev=REV[S.freeTable],nodes=[['',0,0]];
- for(let d=1;d<=TREE_DEPTH;d++)for(let i=0;i<2**d;i++){let c='';for(let b=d-1;b>=0;b--)c+=(i>>b)&1?'-':'.';nodes.push([c,d,i])}
- let W,H,r,fs,pos;
- if(narrow){W=320;H=16*16;r=8;fs=11.5;pos=(d,i)=>[12+d*(W-24)/4,(i+.5)/2**d*H]}
- else{W=720;H=262;r=15;fs=17;pos=(d,i)=>[(i+.5)/2**d*W,20+d*55]}
- const P={};nodes.forEach(([c,d,i])=>P[c]=pos(d,i));
+ const intl=S.freeTable==='intl';
+ $('#tree').toggleAttribute('hidden',!intl);$('#tree-legend').textContent=intl?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'符号ツリーは欧文だけです。';
+ if(!intl)return;
+ if(treeKey==='intl'){paintTree();return}
+ treeKey='intl';
+ const P=c=>c?TREE_POS[c]:TREE_ROOT;
  let ed='',nd='';
- for(const [c,d] of nodes){if(!d)continue;const [x1,y1]=P[c.slice(0,-1)],[x2,y2]=P[c];
-  const path=narrow?`M${x1} ${y1}C${(x1+x2)/2} ${y1} ${(x1+x2)/2} ${y2} ${x2} ${y2}`:`M${x1} ${y1}C${x1} ${(y1+y2)/2} ${x2} ${(y1+y2)/2} ${x2} ${y2}`;
-  ed+=`<path class="ed ${c.endsWith('-')?'dah':'dit'}" data-c="${c}" d="${path}"/>`}
- for(const [c,d] of nodes){const [x,y]=P[c],ch=d?rev[c]:'';
-  const cls=!d?'root':ch?'':'empty',rr=!d?r*.7:r;
-  nd+=`<g class="nd ${cls}" data-c="${c}"><circle cx="${x}" cy="${y}" r="${rr}"/>${ch?`<text x="${x}" y="${y}" font-size="${ch.length>1?fs*.75:fs}">${esc(ch)}</text>`:''}</g>`}
- const t=$('#tree');t.setAttribute('viewBox',`0 0 ${W} ${H}`);t.innerHTML=ed+nd;
- $('#tree-legend').textContent=narrow?'短点で上、長点で下（点線）へ。丸を押すと鳴ります。':'短点は左・長点は右（点線）へ。丸を押すと音が鳴ります。';
+ for(const c in TREE_POS){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+ ed+=`<line class="ed tick" data-c="" x1="${TREE_ROOT[0]}" y1="${TREE_ROOT[1]-34}" x2="${TREE_ROOT[0]}" y2="${TREE_ROOT[1]}"/>`;
+ for(const [c,[x,y,side]] of Object.entries(TREE_POS)){
+  const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
+  nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(REV.intl[c])}</text></g>`;
+ }
+ const t=$('#tree');t.setAttribute('viewBox','172 652 604 700');t.innerHTML=ed+nd;
  paintTree();
 }
 function paintTree(){
- if(!S.freeTree||screen!=='free')return;
+ if(!S.freeTree||screen!=='free'||S.freeTable!=='intl')return;
  const b=E.buf,t=$('#tree');
  t.querySelectorAll('.nd').forEach(g=>{const c=g.dataset.c;
-  const on=b&&b.startsWith(c)&&c.length<=b.length;
-  g.classList.toggle('on',!!on);
+  g.classList.toggle('on',!!b&&b.startsWith(c)&&c.length<b.length);
   g.classList.toggle('cur',!!b&&c===b.slice(0,TREE_DEPTH));
   g.classList.toggle('hit',!b&&!!treeFlash&&treeFlash.ok&&c===treeFlash.code);
   g.classList.toggle('miss',!b&&!!treeFlash&&!treeFlash.ok&&c===treeFlash.code.slice(0,TREE_DEPTH));
@@ -1220,7 +1222,6 @@ function treeHit(code,ok){
  paintTree();
 }
 $('#tree').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.dataset.c)playCodes([g.dataset.c])});
-addEventListener('resize',()=>{if(screen==='free')renderTree()});
 $('#go-free').onclick=()=>{audio();show('free')};
 $('#f-back').onclick=()=>show('home');
 $('#f-clear').onclick=()=>{freeText='';renderFree()};
