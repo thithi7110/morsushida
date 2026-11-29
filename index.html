@@ -166,6 +166,10 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   #s-free{gap:10px}
   #s-free .card{padding:12px}
   #s-free .free-note,#s-free .free-title{display:none}
+  #s-free .row{gap:6px}
+  #s-free .row .btn.small{padding:4px 8px}
+  #s-free .row .seg button{padding:4px 9px;font-size:13px}
+  #s-free .row .buf{min-width:0;overflow:hidden}
   .freeout{min-height:48px;font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -538,6 +542,7 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
         <h2 class="free-title" style="margin:0">自由練習</h2>
         <span class="buf" id="f-buf"></span><span style="flex:1"></span>
         <button class="btn small" id="f-clear">消す</button>
+        <button class="btn small" id="f-chart">符号表</button>
         <div class="seg" data-set="freeTable">
           <button data-v="intl">欧文</button>
           <button data-v="wabun">和文</button>
@@ -1247,7 +1252,7 @@ function fitTree(){
  t.style.height='';
  if(screen!=='free'||!S.freeTree)return;
  const h=t.getBoundingClientRect().height,over=document.documentElement.scrollHeight-innerHeight;
- if(over>0)t.style.height=Math.max(220,h-over)+'px';
+ if(over>0)t.style.height=Math.max(200,Math.floor(h-over-1))+'px';
 }
 addEventListener('resize',()=>{if(screen==='free')renderTree()});
 // 打った符号の、ツリーにあるいちばん深い位置
@@ -1280,6 +1285,8 @@ function renderChart(){
 }
 $('#chart-grid').addEventListener('click',e=>{const d=e.target.closest('[data-c]');if(d)playCodes([d.dataset.c])});
 $('#open-chart').onclick=()=>{$('#chart').hidden=false};
+// 自由練習からは、いま練習している表（欧文／和文）で開く
+$('#f-chart').onclick=()=>{S.chartTable=S.freeTable;save();applySettings();$('#chart').hidden=false};
 function closeChart(){$('#chart').hidden=true}
 $('#chart-close').onclick=closeChart;
 $('#chart').addEventListener('click',e=>{if(e.target.id==='chart')closeChart()});
