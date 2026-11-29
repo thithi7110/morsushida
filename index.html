@@ -166,7 +166,8 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   #s-free .free-note{display:none}
   .freeout{min-height:48px;font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
-  #s-free .tree-card .sub{font-size:11.5px;margin-top:4px}
+  #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body[data-screen="free"] .ver{display:none}
   #s-free:has(#tree-body:not([hidden]) #tree:not([hidden])) .tape-wrap{display:none}
 }
 
@@ -1192,9 +1193,9 @@ function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
  const intl=S.freeTable==='intl';
- $('#tree').toggleAttribute('hidden',!intl);$('#tree-legend').textContent=intl?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'符号ツリーは欧文だけです。';
+ $('#tree').toggleAttribute('hidden',!intl);$('#tree-legend').textContent=intl?(innerWidth>600?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります'):'符号ツリーは欧文だけです。';
  if(!intl)return;
- if(treeKey==='intl'){paintTree();return}
+ if(treeKey==='intl'){paintTree();fitTree();return}
  treeKey='intl';
  const P=c=>c?TREE_POS[c]:TREE_ROOT;
  let ed='',nd='';
@@ -1205,8 +1206,17 @@ function renderTree(){
   nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(REV.intl[c])}</text></g>`;
  }
  const t=$('#tree');t.setAttribute('viewBox','172 652 604 700');t.innerHTML=ed+nd;
- paintTree();
+ paintTree();fitTree();
 }
+// 画面上の電鍵ボタンが画面の下にはみ出すときは、そのぶんツリーを低くする（配置はそのまま縮小して中央に描く）
+function fitTree(){
+ const t=$('#tree'),pads=$('#s-free .padkeys');
+ t.style.height='';
+ if(screen!=='free'||innerWidth>600||t.hasAttribute('hidden')||!pads.offsetParent)return;
+ const h=t.getBoundingClientRect().height,over=pads.getBoundingClientRect().bottom+scrollY+8-innerHeight;
+ if(over>0)t.style.height=Math.max(220,h-over)+'px';
+}
+addEventListener('resize',()=>{if(screen==='free')renderTree()});
 function paintTree(){
  if(!S.freeTree||screen!=='free'||S.freeTable!=='intl')return;
  const b=E.buf,t=$('#tree');
