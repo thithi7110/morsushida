@@ -1126,10 +1126,11 @@ function tick(){
  if(now>=G.nextSpawn){spawn(0);G.nextSpawn=now+G.travel/3}
  for(const s of G.slips){
   if(s.state!=='belt')continue;
-  s.p+=dt/G.travel;const p=s.p,x=endX+span*(1-p);
+  // 速さは同じまま、皿の真ん中がレーンの左端に届いたら「流れた」（p=1 は皿の左端が「流れた」の帯に届く位置）
+  s.p+=dt/G.travel;const p=s.p,x=endX+span*(1-p),pEnd=1+(endX+(s.el.offsetWidth||150)/2)/span;
   s.el.style.transform=`translateX(${x}px)`;
-  s.el.classList.toggle('late',p>.82);
-  if(p>=1)loseSlip(s);
+  s.el.classList.toggle('late',p>pEnd-.18);
+  if(p>=pEnd)loseSlip(s);
  }
  G.slips=G.slips.filter(s=>s.state==='belt'||s.el.isConnected);
  if(active()&&active().id!==shownId)renderWord();
