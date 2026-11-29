@@ -195,6 +195,8 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .belt-end{left:0;background:linear-gradient(90deg,rgba(120,30,20,.55),transparent);color:#fff}
 .belt-in{right:0;background:linear-gradient(270deg,rgba(58,39,22,.8),transparent);color:#fff}
 .tg{position:absolute;top:30px;left:0;width:150px;display:flex;flex-direction:column;align-items:center;will-change:transform;z-index:2;white-space:nowrap}
+.tg.enter .dish,.tg.enter .tag{animation:enter .35s ease-out}
+@keyframes enter{from{opacity:0;transform:scale(.6)}}
 .tg .dish{position:relative;width:130px;height:110px;transition:transform .15s}
 .tg .plate{position:absolute;left:0;top:0;width:130px;height:130px}
 .tg .neta{position:absolute;left:17px;top:-12px;width:96px;height:96px}
@@ -989,6 +991,11 @@ function startGame(){
  G.slips.forEach(s=>s.el.remove());
  Object.assign(G,{running:false,level:S.level,course:S.course,table:S.level==='wabun'?'wabun':'intl',correct:0,miss:0,done:0,urgentDone:0,perfect:0,lost:0,sales:0,streak:0,maxStreak:0,bonus:0,penalty:0,lastCd:0,missMap:{},slips:[],seq:0,lv:1,lastT:0});
  G.travel=travelTime(G.level)*({slow:2.2,normal:1.5,fast:1}[S.lane]||2.2);G.travel0=G.travel;$('#g-lv').textContent='Lv1';
+ // 前のゲームの表示を残さない（表示済みのお題の番号、バナーや光る演出。画面に戻るとアニメーションが再生し直されるため）
+ shownId=-1;clearTimeout(G.bt);
+ const bn=$('#g-banner');bn.classList.remove('show');bn.textContent='';
+ $('#g-lv').classList.remove('up');$('.desk').classList.remove('flash');$('#g-word').classList.remove('shake');
+ document.querySelectorAll('#s-game .stat').forEach(el=>el.classList.remove('bump','pen'));
  show('game');
  $('#g-info').textContent=infoLine();
  $('#g-target').textContent='/ コース '+yen(COURSES[G.course].price);
@@ -1013,7 +1020,11 @@ function spawn(p0){
  const kind=netaFor(fee),urgent=kind==='ootoro';
  const el=document.createElement('div');el.className='tg'+(urgent?' urgent':'');
  const s={id:G.seq++,kind,text,glyphs,units,idx:0,missed:false,p:p0||0,fee:NETA[kind].price,urgent,el,state:'belt',hintFor:-1};
- $('#g-belt').appendChild(el);G.slips.push(s);renderSlip(s);
+ const belt=$('#g-belt');el.classList.add('enter');belt.appendChild(el);G.slips.push(s);renderSlip(s);
+ // 板場（右端）から、皿がまるごと見える位置で出てくる
+ const endX=46,span=belt.clientWidth-endX;
+ if(span>0){s.p+=(el.offsetWidth||150)/span;el.style.transform=`translateX(${endX+span*(1-s.p)}px)`}
+ setTimeout(()=>el.classList.remove('enter'),400);
  return s;
 }
 function renderSlip(s){
@@ -1080,7 +1091,7 @@ function laneUp(){
  if(G.done%5!==0||G.lv>=10)return;
  G.lv++;G.travel=Math.max(G.travel0*.35,G.travel*.88);G.nextSpawn=Math.min(G.nextSpawn,performance.now()+G.travel/3);
  const lv=$('#g-lv');lv.textContent='Lv'+G.lv;lv.classList.remove('up');void lv.offsetWidth;lv.classList.add('up');
- setTimeout(()=>{banner(`レーン加速！ Lv${G.lv}`);SFX.speed()},G.streak%5===0?1300:250);
+ clearTimeout(G.bt);G.bt=setTimeout(()=>{if(G.running){banner(`レーン加速！ Lv${G.lv}`);SFX.speed()}},G.streak%5===0?1300:250);
 }
 function completeSlip(w){
  w.state='done';G.done++;laneUp();
@@ -1121,10 +1132,11 @@ function tick(){
  if(now>=G.nextSpawn){spawn(0);G.nextSpawn=now+G.travel/3}
  for(const s of G.slips){
   if(s.state!=='belt')continue;
-  s.p+=dt/G.travel;const p=s.p,x=endX+span*(1-p);
+  // 速さは同じまま、皿の真ん中がレーンの左端に届いたら「流れた」（p=1 は皿の左端が「流れた」の帯に届く位置）
+  s.p+=dt/G.travel;const p=s.p,x=endX+span*(1-p),pEnd=1+(endX+(s.el.offsetWidth||150)/2)/span;
   s.el.style.transform=`translateX(${x}px)`;
-  s.el.classList.toggle('late',p>.82);
-  if(p>=1)loseSlip(s);
+  s.el.classList.toggle('late',p>pEnd-.18);
+  if(p>=pEnd)loseSlip(s);
  }
  G.slips=G.slips.filter(s=>s.state==='belt'||s.el.isConnected);
  if(active()&&active().id!==shownId)renderWord();
@@ -1144,7 +1156,7 @@ function lastCount(left){
 const RANKS=[[0,'見習い電信手'],[10,'新人通信士'],[20,'通信士'],[35,'一級通信士'],[50,'ベテラン通信士'],[70,'伝説の電信手']];
 const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
 function endGame(aborted){
- G.running=false;clearInterval(G.cd);releaseAll();stopPlay();
+ G.running=false;clearInterval(G.cd);clearTimeout(G.bt);releaseAll();stopPlay();
  G.lastCd=0;$('#g-last').hidden=true;$('#s-game').classList.remove('hurry');
  G.slips.forEach(s=>s.el.remove());G.slips=[];
  if(aborted){show('home');return}
