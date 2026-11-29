@@ -1009,7 +1009,7 @@ function startGame(){
   if(n>0){cnt.textContent=n;beep(880,80)}
   else{clearInterval(G.cd);cnt.hidden=true;beep(1320,180);
    const now=performance.now();G.running=true;G.startAt=now;G.endAt=now+G.course*1000;E.buf='';renderBuf();
-   spawn(.35);spawn(.05);G.lastT=now;G.nextSpawn=now+G.travel/3;
+   spawn(0);G.lastT=now;G.nextSpawn=now+G.travel/3;
    requestAnimationFrame(tick)}
  },800);
 }
@@ -1108,7 +1108,7 @@ function completeSlip(w){
  fx('correct',w.el.querySelector('.dish').getBoundingClientRect());flyText(w.el,'+'+yen(earned)+(perfect?'':''),'#g-sales');bump('#g-sales');
  setTimeout(()=>w.el.remove(),1000);
  hud();
- if(!G.slips.some(s=>s.state==='belt')){spawn(.15);G.nextSpawn=performance.now()+G.travel/3}
+ if(!G.slips.some(s=>s.state==='belt')){spawn(0);G.nextSpawn=performance.now()+G.travel/3}
  renderWord();
 }
 function loseSlip(w){
@@ -1118,7 +1118,7 @@ function loseSlip(w){
  $('#g-msg').innerHTML=`<span class="bad">「${ez(w.text)}」の皿が流れていきました</span>`;
  w.el.classList.remove('active','late');w.el.classList.add('lost');setTimeout(()=>w.el.remove(),700);
  E.buf='';renderBuf();
- if(!G.slips.some(s=>s.state==='belt')){spawn(.15);G.nextSpawn=performance.now()+G.travel/3}
+ if(!G.slips.some(s=>s.state==='belt')){spawn(0);G.nextSpawn=performance.now()+G.travel/3}
  renderWord();
 }
 function tick(){
