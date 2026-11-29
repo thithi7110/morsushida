@@ -989,6 +989,11 @@ function startGame(){
  G.slips.forEach(s=>s.el.remove());
  Object.assign(G,{running:false,level:S.level,course:S.course,table:S.level==='wabun'?'wabun':'intl',correct:0,miss:0,done:0,urgentDone:0,perfect:0,lost:0,sales:0,streak:0,maxStreak:0,bonus:0,penalty:0,lastCd:0,missMap:{},slips:[],seq:0,lv:1,lastT:0});
  G.travel=travelTime(G.level)*({slow:2.2,normal:1.5,fast:1}[S.lane]||2.2);G.travel0=G.travel;$('#g-lv').textContent='Lv1';
+ // 前のゲームの表示を残さない（表示済みのお題の番号、バナーや光る演出。画面に戻るとアニメーションが再生し直されるため）
+ shownId=-1;clearTimeout(G.bt);
+ const bn=$('#g-banner');bn.classList.remove('show');bn.textContent='';
+ $('#g-lv').classList.remove('up');$('.desk').classList.remove('flash');$('#g-word').classList.remove('shake');
+ document.querySelectorAll('#s-game .stat').forEach(el=>el.classList.remove('bump','pen'));
  show('game');
  $('#g-info').textContent=infoLine();
  $('#g-target').textContent='/ コース '+yen(COURSES[G.course].price);
@@ -1080,7 +1085,7 @@ function laneUp(){
  if(G.done%5!==0||G.lv>=10)return;
  G.lv++;G.travel=Math.max(G.travel0*.35,G.travel*.88);G.nextSpawn=Math.min(G.nextSpawn,performance.now()+G.travel/3);
  const lv=$('#g-lv');lv.textContent='Lv'+G.lv;lv.classList.remove('up');void lv.offsetWidth;lv.classList.add('up');
- setTimeout(()=>{banner(`レーン加速！ Lv${G.lv}`);SFX.speed()},G.streak%5===0?1300:250);
+ clearTimeout(G.bt);G.bt=setTimeout(()=>{if(G.running){banner(`レーン加速！ Lv${G.lv}`);SFX.speed()}},G.streak%5===0?1300:250);
 }
 function completeSlip(w){
  w.state='done';G.done++;laneUp();
@@ -1144,7 +1149,7 @@ function lastCount(left){
 const RANKS=[[0,'見習い電信手'],[10,'新人通信士'],[20,'通信士'],[35,'一級通信士'],[50,'ベテラン通信士'],[70,'伝説の電信手']];
 const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
 function endGame(aborted){
- G.running=false;clearInterval(G.cd);releaseAll();stopPlay();
+ G.running=false;clearInterval(G.cd);clearTimeout(G.bt);releaseAll();stopPlay();
  G.lastCd=0;$('#g-last').hidden=true;$('#s-game').classList.remove('hurry');
  G.slips.forEach(s=>s.el.remove());G.slips=[];
  if(aborted){show('home');return}
