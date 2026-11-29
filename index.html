@@ -192,10 +192,11 @@ details.adv{background:rgba(21,51,58,.6);border:1px solid var(--line);border-rad
 details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
 .home{flex:1;display:flex;align-items:center;justify-content:center}
 body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:20px}
-.home-card{display:flex;flex-direction:column;align-items:stretch;gap:14px;background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:22px 22px 16px;width:min(100%,520px)}
+.home-card{display:flex;flex-direction:column;align-items:stretch;gap:12px;background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:22px 22px 16px;width:min(100%,520px)}
 .pick-label{color:var(--muted);font-size:12.5px;letter-spacing:.12em;margin:0 0 6px 2px}
 .pick-label span{letter-spacing:0;margin-left:4px;color:var(--brass)}
-.seg.fill{display:grid;grid-template-columns:repeat(var(--n),1fr)}
+.seg.fill{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.seg.fill small span+span::before{content:"・"}
 .seg.fill button{text-align:center;padding:8px 4px;font-size:15px;font-weight:500}
 .seg.fill button small{font-size:11px;font-weight:400;white-space:nowrap}
 .btn.primary.big{font-size:26px;padding:14px 40px;width:100%;border-radius:14px;margin-top:4px;position:relative}
@@ -211,6 +212,8 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
   .home-card{padding:16px 12px 12px;gap:11px}
   .seg.fill button{font-size:14px;padding:7px 2px}
   .seg.fill button small{font-size:10px}
+  .seg.fill small span{display:block}
+  .seg.fill small span+span::before{content:none}
   .btn.primary.big{font-size:22px;padding:12px}
 }
 .settings-top{justify-content:space-between;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:rgba(12,30,33,.92);padding:8px;border-radius:10px}
@@ -308,9 +311,9 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
       <div class="pick" role="group" aria-label="レベル">
         <div class="pick-label">レベル<span id="preset-custom" hidden>（いまは詳細設定で調整したカスタム）</span></div>
         <div class="seg fill" data-set="preset" style="--n:3">
-          <button data-v="easy">はじめて<small>ゆっくり</small></button>
-          <button data-v="normal">なれてきた<small>ふつう</small></button>
-          <button data-v="hard">上級<small>はやい</small></button>
+          <button data-v="easy">はじめて<small><span>ゆっくり</span><span>ヒントあり</span></small></button>
+          <button data-v="normal">なれてきた<small><span>ふつう</span><span>ミスでヒント</span></small></button>
+          <button data-v="hard">上級<small><span>はやい</span><span>ヒントなし</span></small></button>
         </div>
       </div>
       <div class="pick" role="group" aria-label="お題">
