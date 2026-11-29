@@ -696,7 +696,7 @@ function playText(text,tk){
 function beep(f,ms){if(!audio())return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;const t=ac.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl(),t+.005);g.gain.setValueAtTime(lvl(),t+ms/1000);g.gain.linearRampToValueAtTime(0,t+ms/1000+.01);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+ms/1000+.05)}
 
 /* ---------- 電鍵エンジン ---------- */
-const E={on:false,offT:0,elStart:0,elLd:1,buf:'',ct:null,wt:null,dot:false,dash:false,Q:[],uu:U(),I:{1:2*U(),3:4*U()},In:{1:0,3:0},R:1.2*U(),lp:0,ld:1,lpUser:false,relT:0,squeezed:false,busy:false,last:'-',kt:null,sDown:false,sT0:0,dotEst:U(),trace:[],labels:[]};
+const E={on:false,offT:0,elStart:0,elLd:1,buf:'',ct:null,wt:null,dot:false,dash:false,Q:[],uu:U(),I:{1:2*U(),3:4*U()},In:{1:0,3:0},R:1.2*U(),lp:0,ld:1,lpUser:false,relT:0,squeezed:false,busy:false,last:'-',kt:null,sDown:false,sT0:0,dotEst:U(),trace:[],labels:[],pend:[],cI1:0};
 const unitEst=()=>S.keyType==='straight'?(S.adaptive?E.dotEst:U()):E.I[1]/2;
 function markDown(){E.on=true;toneOn();E.trace.push({t:performance.now(),d:true});setPk(true)}
 function markUp(){E.on=false;E.offT=performance.now();toneOff();E.trace.push({t:performance.now(),d:false});setPk(false)}
@@ -707,20 +707,23 @@ function curTable(){return screen==='free'?S.freeTable:(screen==='game'?G.table:
 function finishChar(){
  if(!E.buf)return;
  let code=E.buf;E.buf='';
+ const whole=code,pend=E.pend,cI1=E.cI1;E.pend=[];E.cI1=0;let split=false;
  // 速打ちで文字間が詰まり2文字がくっついたとき、ゲーム中はお題の符号で切り分ける
  while(screen==='game'&&G.running&&active()&&code){
   const u=active().units[active().idx];
-  if(code.length>u.code.length&&code.startsWith(u.code)){emitChar(u.code);code=code.slice(u.code.length)}else break;
+  if(code.length>u.code.length&&code.startsWith(u.code)){emitChar(u.code);code=code.slice(u.code.length);split=true}else break;
  }
  if(code&&S.lenient&&screen==='game'&&G.running&&active()){
   const u=active().units[active().idx];
   if(code.length<u.code.length&&u.code.startsWith(code)){ // 文字の途中で止まっただけ：ミスにせず続きを待つ
-   E.buf=code;renderBuf();
+   E.buf=code;E.pend=pend;E.cI1=cI1;renderBuf();
    $('#g-msg').innerHTML='<span>続けて打ってください</span>';
    clearTimeout(E.pt);E.pt=setTimeout(()=>{if(E.buf===code&&screen==='game'){E.buf='';renderBuf();$('#g-msg').textContent='止まっていたので、この文字を最初から打ち直してください'}},4000);
    return;
   }
  }
+ // 余白を広げた分で文字の中とみなした間隔は、正しい1文字になったときだけ後から学習する
+ if(!split&&REV[curTable()][whole])pend.forEach(([ld,iv])=>learnIv(ld,iv));
  if(code)emitChar(code);
  renderBuf();
  if(screen==='free'){clearTimeout(E.wt);E.wt=setTimeout(()=>freeAppend(' '),unitEst()*4*S.gap)}
@@ -739,11 +742,20 @@ function emitChar(code){
       ゆっくり長押しで打つ人が、符号ごとにバラバラにされないようにするため。 */
 const freeK=()=>screen==='free'?1.5:1; // 自由練習はお題がなく続きを待てないので、区切りまでの待ちを長めにする
 const relThr=()=>Math.max(40,E.R*1.8)*freeK();
-const charMargin=()=>Math.max(40,E.I[1]*.45*S.gap);
-const ivEst=ld=>ld===3?(E.In[3]?Math.min(E.I[3],E.I[1]*2.2):E.I[1]*2):E.I[1]; // 長点の後はまだ学習していなければ短点の後の2倍、学習後も2.2倍までに抑える
+const charMargin=()=>Math.max(40,dotIv()*.45*S.gap);
+// 長点の後は、まだ学習していなければ短点の後の2倍。学習後はその人の長点の後の間隔をそのまま使う。
+// 短点の後は、この文字の中ですでに打った短点の後の間隔も見る（速く打った直後にゆっくり打っても、文字の中で切らないように）
+const dotIv=()=>Math.max(E.I[1],E.cI1);
+const ivEst=ld=>ld===3?(E.In[3]?E.I[3]:dotIv()*2):E.I[1];
+// 文字の中の間隔として学習（速くなるのはすぐ、遅くなるのはゆっくり追従）
+function learnIv(ld,iv){
+ const k=!E.In[ld]?.8:iv<E.I[ld]?.75:.35,lo=ld===1?30:60,hi=(ld+1)*U()*2;
+ E.I[ld]=Math.min(hi,Math.max(lo,E.I[ld]*(1-k)+iv*k));
+ E.In[ld]++;E.uu=E.I[1]/2;
+}
 const baseLimit=()=>E.lpUser?ivEst(E.ld)+charMargin():(E.ld+1)*U()+U()*1.2*S.gap;
 const charLimit=()=>baseLimit()*freeK();
-function resetPaddleEst(){E.I={1:2*U(),3:4*U()};E.In={1:0,3:0};E.R=1.2*U();E.uu=U()}
+function resetPaddleEst(){E.I={1:2*U(),3:4*U()};E.In={1:0,3:0};E.pend=[];E.cI1=0;E.R=1.2*U();E.uu=U()}
 // 押した瞬間に音を出す。前の音が鳴っていたら切る（音を後追いで鳴らさない）
 function pushEl(el,queued){
  E.last=el;addEl(el);
@@ -769,11 +781,11 @@ function paddle(which,down){
    else if(E.lpUser){
     if(E.ld===1&&E.relT>E.lp){const k=rel<E.R?.5:.3;E.R=Math.min(U()*3,Math.max(20,E.R*(1-k)+rel*k))}
    }
-   if(iv<=baseLimit()&&E.lpUser&&E.buf){ // 学習は延ばす前の基準で（自由練習で間合いがずれていかないように）
-    // 文字の中の間隔として学習（速くなるのはすぐ、遅くなるのはゆっくり追従）
-    const k=!E.In[E.ld]?.8:iv<E.I[E.ld]?.75:.35,lo=E.ld===1?30:60,hi=(E.ld+1)*U()*2;
-    E.I[E.ld]=Math.min(hi,Math.max(lo,E.I[E.ld]*(1-k)+iv*k));
-    E.In[E.ld]++;E.uu=E.I[1]/2;
+   if(E.lpUser&&E.buf){
+    // ふだんの基準内ならすぐ学習。それより長いのに区切らなかった間隔（自由練習の延長分や、長押しの人）は
+    // 文字が確定して正しい1文字になったときに学習する（ゆっくり打ち直したときに、速いときの学習値から戻れなくなるのを防ぐ）
+    if(iv<=baseLimit())learnIv(E.ld,iv);else E.pend.push([E.ld,iv]);
+    if(E.ld===1)E.cI1=Math.max(E.cI1,iv);
    }
   }
   E.lp=t;E.ld=which==='.'?1:3;E.lpUser=true;
