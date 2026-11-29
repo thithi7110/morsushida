@@ -120,8 +120,10 @@ canvas.tape{width:100%;height:100%;display:block}
 /* 画面上の電鍵 */
 .padkeys{display:flex;gap:12px;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 .pk{flex:1;max-width:220px;height:84px;border-radius:12px;border:1px solid var(--brass-d);background:linear-gradient(#2a4f57,#1b3f47);
-  font-family:var(--f-mono);font-size:30px;color:var(--brass);touch-action:none;-webkit-tap-highlight-color:transparent}
-.pk small{display:block;font-size:11px;color:var(--muted);font-family:var(--f-body)}
+  font-family:var(--f-mono);font-size:30px;color:var(--brass);touch-action:none;-webkit-tap-highlight-color:transparent;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;line-height:1}
+.pk .code{line-height:1;display:flex;align-items:center;height:14px}
+.pk small{display:block;font-size:11px;line-height:1.2;color:var(--muted);font-family:var(--f-body)}
 .pk.on{background:var(--brass);color:#2a1d07}
 .pk.on small{color:#5a3f12}
 .pk.straight{max-width:460px}
@@ -140,6 +142,33 @@ canvas.tape{width:100%;height:100%;display:block}
 .freeout .caret{display:inline-block;width:10px;height:1em;background:var(--brass);vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:8px 10px;font-family:var(--f-mono);font-size:14px;flex:1;min-width:0}
+
+/* 符号ツリー */
+.tree{display:block;width:100%;max-width:460px;height:auto;margin:8px auto 0;user-select:none;-webkit-user-select:none}
+.tree .ed{stroke:var(--brass-d);stroke-width:4}
+.tree .ed.on{stroke:var(--brass);stroke-width:6}
+.tree .nd{cursor:pointer}
+.tree .nd circle,.tree .nd rect{fill:var(--panel-2);stroke:var(--brass-d);stroke-width:4}
+.tree .nd text{fill:var(--fg);font-family:var(--f-mono);font-weight:700;font-size:24px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.tree .nd.on circle,.tree .nd.on rect{stroke:var(--brass)}
+.tree .nd.cur circle,.tree .nd.cur rect{fill:var(--brass);stroke:var(--brass)}
+.tree .nd.cur text,.tree .nd.hit text{fill:var(--brass)}
+.tree .nd.hit circle,.tree .nd.hit rect{fill:var(--good);stroke:var(--good)}
+.tree .nd.hit text{fill:var(--good)}
+.tree .nd.miss circle,.tree .nd.miss rect{fill:var(--bad);stroke:var(--bad)}
+.tree .nd:hover circle,.tree .nd:hover rect{stroke:var(--brass)}
+@media (max-width:600px){
+  body[data-screen="free"] .logo-sub{display:none}
+  body[data-screen="free"] header.top{margin-bottom:10px}
+  body[data-screen="free"] .wrap{padding-top:12px}
+  #s-free{gap:10px}
+  #s-free .card{padding:12px}
+  #s-free .free-note{display:none}
+  .freeout{min-height:48px;font-size:20px;padding:8px 10px}
+  #s-free .padkeys .pk{height:64px}
+  #s-free .tree-card .sub{font-size:11.5px;margin-top:4px}
+  #s-free:has(#tree-body:not([hidden]) #tree:not([hidden])) .tape-wrap{display:none}
+}
 
 /* 符号表 */
 .overlay{position:fixed;inset:0;background:rgba(6,16,18,.8);display:flex;align-items:flex-start;justify-content:center;overflow:auto;z-index:20;
@@ -492,16 +521,27 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
   <!-- 自由練習 -->
   <section class="screen" id="s-free" hidden>
     <div class="card">
-      <div class="row" style="justify-content:space-between">
+      <div class="row">
         <h2 style="margin:0">自由練習</h2>
+        <span class="buf" id="f-buf"></span><span style="flex:1"></span>
+        <button class="btn small" id="f-clear">消す</button>
         <div class="seg" data-set="freeTable">
           <button data-v="intl">欧文</button>
           <button data-v="wabun">和文</button>
         </div>
       </div>
-      <p class="sub">打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。<span id="f-est"></span></p>
+      <p class="sub free-note">打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。<span id="f-est"></span></p>
       <div class="freeout" id="f-out" style="margin-top:10px"></div>
-      <div class="row" style="margin-top:10px"><span class="buf" id="f-buf"></span><span style="flex:1"></span><button class="btn small" id="f-clear">消す</button></div>
+    </div>
+    <div class="card tree-card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">符号ツリー</h2>
+        <div class="seg" data-set="freeTree" data-type="bool"><button data-v="true">表示</button><button data-v="false">隠す</button></div>
+      </div>
+      <div id="tree-body">
+        <p class="sub" id="tree-legend"></p>
+        <svg class="tree" id="tree" role="img" aria-label="モールス符号ツリー"></svg>
+      </div>
     </div>
     <div class="tape-wrap"><canvas class="tape"></canvas><div class="tape-head"></div></div>
     <div class="padkeys"></div>
@@ -582,7 +622,7 @@ function buildUnits(text,tk){
 }
 
 /* ---------- 設定 ---------- */
-const DEF={preset:'easy',lenient:true,keyType:'paddle',iambic:'B',reverse:false,adaptive:true,level:'char',course:60,hint:'always',wpm:10,gap:1.2,freq:700,vol:.5,freeTable:'intl',chartTable:'intl',sfx:true,lane:'slow',
+const DEF={preset:'easy',lenient:true,keyType:'paddle',iambic:'B',reverse:false,adaptive:true,level:'char',course:60,hint:'always',wpm:10,gap:1.2,freq:700,vol:.5,freeTable:'intl',freeTree:true,chartTable:'intl',sfx:true,lane:'slow',
  dotKeys:['KeyZ','BracketLeft','ArrowLeft','ControlLeft'],dashKeys:['KeyX','BracketRight','ArrowRight','ControlRight'],straightKeys:['Space','ControlLeft','ControlRight']};
 const S=Object.assign({},DEF,store.get('morseuchi.settings',{}));
 if(![60,90,120].includes(S.course))S.course=60;
@@ -656,6 +696,7 @@ function finishChar(){
 function emitChar(code){
  const ch=REV[curTable()][code]||null;
  E.labels.push({t:performance.now(),ch:ch||'?'});
+ if(screen==='free')treeHit(code,!!ch);
  onChar(ch,code);
 }
 /* パドル：押した回数ぶん符号をためる（取りこぼさない）。文字の区切りは手の動きの間合いで判定し、音は後から追いかけて鳴らす */
@@ -853,6 +894,7 @@ $('#keylist').addEventListener('click',e=>{
 function renderBuf(){
  const h=E.buf?codeHTML(E.buf):'';
  ['#m-buf','#g-buf','#f-buf'].forEach(s=>{const el=$(s);if(el)el.innerHTML=h});
+ if(screen==='free')paintTree();
  if(screen==='game'&&G.running&&active())renderWord();
 }
 // いま打っている途中の符号が、答えの何個目まで合っているか（違っていたら0）
@@ -1129,7 +1171,59 @@ function renderBest(){
 /* ---------- 自由練習 ---------- */
 let freeText='';
 function freeAppend(c){if(c===' '&&(freeText===''||freeText.endsWith(' ')))return;freeText+=c;renderFree()}
-function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></span>';updateEst()}
+function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></span>';updateEst();renderTree()}
+
+/* 符号ツリー（欧文）：上の段の真ん中がスタート。右へ E・I・S・H、左へ T・M・O と並び、そこから下へ枝が伸びる。
+   丸は短点で終わる文字、四角は長点で終わる文字。座標は [x, y, ラベルの向き(-1=左上, 1=右上)] */
+const TREE_DEPTH=4;
+const TREE_ROOT=[440,722];
+const TREE_POS={
+ '-':[398,722,-1],'--':[315,722,-1],'---':[232,722,-1],
+ '.':[491,722,1],'..':[564,722,1],'...':[636,722,1],'....':[709,722,1],
+ '--.-':[232,823,-1],'--.':[315,823,-1],'..-':[564,823,1],'...-':[636,823,1],
+ '--..':[315,925,-1],'..-.':[564,925,1],
+ '-.--':[232,1027,-1],'-.-':[315,1027,-1],'-.':[398,1027,-1],'.-':[491,1027,1],'.-.':[636,1027,1],'.-..':[709,1027,1],
+ '-.-.':[315,1128,-1],
+ '-..-':[232,1229,-1],'-..':[398,1229,-1],'.--':[491,1229,1],'.--.':[636,1229,1],
+ '-...':[398,1320,-1],'.---':[491,1320,1],
+};
+let treeKey='',treeFlash=null,treeFlashT=null;
+function renderTree(){
+ $('#tree-body').hidden=!S.freeTree;
+ if(!S.freeTree)return;
+ const intl=S.freeTable==='intl';
+ $('#tree').toggleAttribute('hidden',!intl);$('#tree-legend').textContent=intl?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'符号ツリーは欧文だけです。';
+ if(!intl)return;
+ if(treeKey==='intl'){paintTree();return}
+ treeKey='intl';
+ const P=c=>c?TREE_POS[c]:TREE_ROOT;
+ let ed='',nd='';
+ for(const c in TREE_POS){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+ ed+=`<line class="ed tick" data-c="" x1="${TREE_ROOT[0]}" y1="${TREE_ROOT[1]-34}" x2="${TREE_ROOT[0]}" y2="${TREE_ROOT[1]}"/>`;
+ for(const [c,[x,y,side]] of Object.entries(TREE_POS)){
+  const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
+  nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(REV.intl[c])}</text></g>`;
+ }
+ const t=$('#tree');t.setAttribute('viewBox','172 652 604 700');t.innerHTML=ed+nd;
+ paintTree();
+}
+function paintTree(){
+ if(!S.freeTree||screen!=='free'||S.freeTable!=='intl')return;
+ const b=E.buf,t=$('#tree');
+ t.querySelectorAll('.nd').forEach(g=>{const c=g.dataset.c;
+  g.classList.toggle('on',!!b&&b.startsWith(c)&&c.length<b.length);
+  g.classList.toggle('cur',!!b&&c===b.slice(0,TREE_DEPTH));
+  g.classList.toggle('hit',!b&&!!treeFlash&&treeFlash.ok&&c===treeFlash.code);
+  g.classList.toggle('miss',!b&&!!treeFlash&&!treeFlash.ok&&c===treeFlash.code.slice(0,TREE_DEPTH));
+ });
+ t.querySelectorAll('.ed').forEach(p=>p.classList.toggle('on',!!b&&b.startsWith(p.dataset.c)));
+}
+function treeHit(code,ok){
+ treeFlash={code,ok};clearTimeout(treeFlashT);
+ treeFlashT=setTimeout(()=>{treeFlash=null;paintTree()},700);
+ paintTree();
+}
+$('#tree').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.dataset.c)playCodes([g.dataset.c])});
 $('#go-free').onclick=()=>{audio();show('free')};
 $('#f-back').onclick=()=>show('home');
 $('#f-clear').onclick=()=>{freeText='';renderFree()};
