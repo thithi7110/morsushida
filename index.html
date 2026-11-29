@@ -165,7 +165,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   body[data-screen="free"] .wrap{padding-top:12px}
   #s-free{gap:10px}
   #s-free .card{padding:12px}
-  #s-free .free-note{display:none}
+  #s-free .free-note,#s-free .free-title{display:none}
   .freeout{min-height:48px;font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -224,6 +224,15 @@ details.adv{background:rgba(21,51,58,.6);border:1px solid var(--line);border-rad
 details.adv summary{cursor:pointer;color:var(--fg);font-weight:500}
 .home{flex:1;display:flex;align-items:center;justify-content:center}
 body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:20px}
+body[data-screen="free"] .wrap{padding-bottom:16px}
+@media (min-width:900px){
+  #s-free{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-items:start;column-gap:16px}
+  #s-free>.card:first-child{grid-column:1;grid-row:1}
+  #s-free>.tree-card{grid-column:2;grid-row:1/span 3}
+  #s-free>.tape-wrap{grid-column:1;grid-row:2}
+  #s-free>.padkeys{grid-column:1;grid-row:3}
+  #s-free .tree-card .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .home-card{display:flex;flex-direction:column;align-items:stretch;gap:12px;background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:22px 22px 16px;width:min(100%,520px)}
 .pick-label{color:var(--muted);font-size:12.5px;letter-spacing:.12em;margin:0 0 6px 2px}
 .pick-label span{letter-spacing:0;margin-left:4px;color:var(--brass)}
@@ -525,7 +534,8 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
   <section class="screen" id="s-free" hidden>
     <div class="card">
       <div class="row">
-        <h2 style="margin:0">自由練習</h2>
+        <button class="btn small" id="f-back">← ホーム</button>
+        <h2 class="free-title" style="margin:0">自由練習</h2>
         <span class="buf" id="f-buf"></span><span style="flex:1"></span>
         <button class="btn small" id="f-clear">消す</button>
         <div class="seg" data-set="freeTable">
@@ -548,11 +558,6 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
     </div>
     <div class="tape-wrap"><canvas class="tape"></canvas><div class="tape-head"></div></div>
     <div class="padkeys"></div>
-    <div class="card">
-      <h2>お手本を聞く</h2>
-      <div class="row"><input type="text" id="f-text" value="CQ CQ DE JA1ABC K" aria-label="再生する文"><button class="btn" id="f-play">再生</button><button class="btn" id="f-stop">止める</button></div>
-    </div>
-    <div class="cta"><button class="btn" id="f-back">ホームへ</button></div>
   </section>
 </div>
 
@@ -1215,8 +1220,8 @@ let treeKey='',treeFlash=null,treeFlashT=null;
 function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
- const tb=S.freeTable,wide=innerWidth>600;
- $('#tree-legend').textContent=wide?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
+ const tb=S.freeTable;
+ $('#tree-legend').textContent='○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
  if(treeKey===tb){paintTree();fitTree();return}
  treeKey=tb;
  const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
@@ -1236,12 +1241,12 @@ function renderTree(){
  const t=$('#tree');t.setAttribute('viewBox',L.viewBox);t.innerHTML=ed+nd;
  paintTree();fitTree();
 }
-// 画面上の電鍵ボタンが画面の下にはみ出すときは、そのぶんツリーを低くする（配置はそのまま縮小して中央に描く）
+// 自由練習はスクロールなしの1画面に収める。はみ出すぶんツリーを低くする（配置はそのまま縮小して中央に描く）
 function fitTree(){
- const t=$('#tree'),pads=$('#s-free .padkeys');
+ const t=$('#tree');
  t.style.height='';
- if(screen!=='free'||innerWidth>600||t.hasAttribute('hidden')||!pads.offsetParent)return;
- const h=t.getBoundingClientRect().height,over=pads.getBoundingClientRect().bottom+scrollY+8-innerHeight;
+ if(screen!=='free'||!S.freeTree)return;
+ const h=t.getBoundingClientRect().height,over=document.documentElement.scrollHeight-innerHeight;
  if(over>0)t.style.height=Math.max(220,h-over)+'px';
 }
 addEventListener('resize',()=>{if(screen==='free')renderTree()});
@@ -1267,8 +1272,6 @@ $('#tree').addEventListener('click',e=>{const g=e.target.closest('.nd');if(g&&g.
 $('#go-free').onclick=()=>{audio();show('free')};
 $('#f-back').onclick=()=>show('home');
 $('#f-clear').onclick=()=>{freeText='';renderFree()};
-$('#f-play').onclick=()=>playText($('#f-text').value,S.freeTable);
-$('#f-stop').onclick=stopPlay;
 
 /* ---------- 符号表 ---------- */
 function renderChart(){
