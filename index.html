@@ -157,6 +157,8 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .tree .nd.hit text{fill:var(--good)}
 .tree .nd.miss circle,.tree .nd.miss rect{fill:var(--bad);stroke:var(--bad)}
 .tree .nd:hover circle,.tree .nd:hover rect{stroke:var(--brass)}
+.tree .nd.in text{font-family:var(--f-display);font-weight:400;font-size:19px}
+.tree .nd.in.cur text,.tree .nd.in.hit text,.tree .nd.in.miss text{fill:#1b1306}
 @media (max-width:600px){
   body[data-screen="free"] .logo-sub{display:none}
   body[data-screen="free"] header.top{margin-bottom:10px}
@@ -1176,7 +1178,6 @@ function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></
 
 /* 符号ツリー（欧文）：上の段の真ん中がスタート。右へ E・I・S・H、左へ T・M・O と並び、そこから下へ枝が伸びる。
    丸は短点で終わる文字、四角は長点で終わる文字。座標は [x, y, ラベルの向き(-1=左上, 1=右上)] */
-const TREE_DEPTH=4;
 const TREE_ROOT=[440,722];
 const TREE_POS={
  '-':[398,722,-1],'--':[315,722,-1],'---':[232,722,-1],
@@ -1188,24 +1189,51 @@ const TREE_POS={
  '-..-':[232,1229,-1],'-..':[398,1229,-1],'.--':[491,1229,1],'.--.':[636,1229,1],
  '-...':[398,1320,-1],'.---':[491,1320,1],
 };
+/* 符号ツリー（和文）：欧文と同じ決まりで伸ばす。右半分（ヘから先）は短点で右・長点で下、左半分（ムから先）は長点で左・短点で下。
+   下へ伸ばす枝は、横へ伸びた枝と重ならないいちばん上の段に置く。文字が多いので、文字は丸や四角の中に書く */
+function treeShape(rev,c,h,v,d){
+ const has=k=>Object.keys(rev).some(x=>x.startsWith(k));
+ const cells={[c]:[0,0]};
+ if(has(c+h))for(const [k,[x,y]] of Object.entries(treeShape(rev,c+h,h,v,d)))cells[k]=[x+d,y];
+ if(has(c+v)){
+  const vs=treeShape(rev,c+v,h,v,d),occ=new Set(Object.values(cells).map(p=>p+''));
+  let k=1;while(Object.values(vs).some(([x,y])=>occ.has([x,y+k]+'')))k++;
+  for(const [kk,[x,y]] of Object.entries(vs))cells[kk]=[x,y+k];
+ }
+ return cells;
+}
+function wabunLayout(){
+ const rev=REV.wabun,SX=50,SY=48,pos={};
+ for(const [k,[x,y]] of Object.entries(treeShape(rev,'.','.','-',1)))pos[k]=[(x+.6)*SX,y*SY];
+ for(const [k,[x,y]] of Object.entries(treeShape(rev,'-','-','.',-1)))pos[k]=[(x-.6)*SX,y*SY];
+ const xs=Object.values(pos).map(p=>p[0]),ys=Object.values(pos).map(p=>p[1]);
+ const x0=Math.min(...xs)-30,x1=Math.max(...xs)+30,y0=-44,y1=Math.max(...ys)+24;
+ return {root:[0,0],pos,viewBox:`${x0} ${y0} ${x1-x0} ${y1-y0}`};
+}
+const TREE_LAYOUT={intl:{root:TREE_ROOT,pos:TREE_POS,viewBox:'172 652 604 700'}};
 let treeKey='',treeFlash=null,treeFlashT=null;
 function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
- const intl=S.freeTable==='intl';
- $('#tree').toggleAttribute('hidden',!intl);$('#tree-legend').textContent=intl?(innerWidth>600?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります'):'符号ツリーは欧文だけです。';
- if(!intl)return;
- if(treeKey==='intl'){paintTree();fitTree();return}
- treeKey='intl';
- const P=c=>c?TREE_POS[c]:TREE_ROOT;
+ const tb=S.freeTable,wide=innerWidth>600;
+ $('#tree-legend').textContent=wide?'○は短点で終わる文字、□は長点で終わる文字です。丸や四角を押すと音が鳴ります。':'○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
+ if(treeKey===tb){paintTree();fitTree();return}
+ treeKey=tb;
+ const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
  let ed='',nd='';
- for(const c in TREE_POS){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
- ed+=`<line class="ed tick" data-c="" x1="${TREE_ROOT[0]}" y1="${TREE_ROOT[1]-34}" x2="${TREE_ROOT[0]}" y2="${TREE_ROOT[1]}"/>`;
- for(const [c,[x,y,side]] of Object.entries(TREE_POS)){
-  const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
-  nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(REV.intl[c])}</text></g>`;
+ for(const c in L.pos){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+ ed+=`<line class="ed tick" data-c="" x1="${R[0]}" y1="${R[1]-34}" x2="${R[0]}" y2="${R[1]}"/>`;
+ for(const [c,[x,y,side]] of Object.entries(L.pos)){
+  const ch=REV[tb][c]||'';
+  if(intl){
+   const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
+   nd+=`<g class="nd" data-c="${c}">${shape}<text x="${x+side*32}" y="${y-41}">${esc(ch)}</text></g>`;
+  }else{
+   const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="17"/>`:`<rect x="${x-21}" y="${y-14}" width="42" height="28" rx="4"/>`;
+   nd+=`<g class="nd in" data-c="${c}">${shape}<text x="${x}" y="${y}">${esc(ch)}</text></g>`;
+  }
  }
- const t=$('#tree');t.setAttribute('viewBox','172 652 604 700');t.innerHTML=ed+nd;
+ const t=$('#tree');t.setAttribute('viewBox',L.viewBox);t.innerHTML=ed+nd;
  paintTree();fitTree();
 }
 // 画面上の電鍵ボタンが画面の下にはみ出すときは、そのぶんツリーを低くする（配置はそのまま縮小して中央に描く）
@@ -1217,14 +1245,16 @@ function fitTree(){
  if(over>0)t.style.height=Math.max(220,h-over)+'px';
 }
 addEventListener('resize',()=>{if(screen==='free')renderTree()});
+// 打った符号の、ツリーにあるいちばん深い位置
+function treeAt(code){const pos=(TREE_LAYOUT[S.freeTable]||{}).pos||{};let c=code;while(c&&!pos[c])c=c.slice(0,-1);return c}
 function paintTree(){
- if(!S.freeTree||screen!=='free'||S.freeTable!=='intl')return;
- const b=E.buf,t=$('#tree');
+ if(!S.freeTree||screen!=='free'||treeKey!==S.freeTable)return;
+ const b=E.buf,t=$('#tree'),at=treeAt(b),fat=treeFlash?treeAt(treeFlash.code):'';
  t.querySelectorAll('.nd').forEach(g=>{const c=g.dataset.c;
   g.classList.toggle('on',!!b&&b.startsWith(c)&&c.length<b.length);
-  g.classList.toggle('cur',!!b&&c===b.slice(0,TREE_DEPTH));
+  g.classList.toggle('cur',!!b&&c===at);
   g.classList.toggle('hit',!b&&!!treeFlash&&treeFlash.ok&&c===treeFlash.code);
-  g.classList.toggle('miss',!b&&!!treeFlash&&!treeFlash.ok&&c===treeFlash.code.slice(0,TREE_DEPTH));
+  g.classList.toggle('miss',!b&&!!treeFlash&&!treeFlash.ok&&c===fat);
  });
  t.querySelectorAll('.ed').forEach(p=>p.classList.toggle('on',!!b&&b.startsWith(p.dataset.c)));
 }
