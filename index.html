@@ -202,6 +202,10 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
 .btn.primary.big{font-size:26px;padding:14px 40px;width:100%;border-radius:14px;margin-top:4px;position:relative}
 .go-kbd{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--f-mono);font-size:11px;font-weight:500;padding:1px 6px;border:1px solid rgba(42,29,7,.45);border-radius:5px;opacity:.7}
 @media (hover:none){.go-kbd{display:none}}
+.btn.primary.start{background:linear-gradient(#e0553a,#c23b22);border-color:#b23520;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25);box-shadow:0 3px 0 #8a2615}
+.btn.primary.start:hover{background:linear-gradient(#ea6346,#cc4229)}
+.btn.primary.start:active{transform:translateY(2px);box-shadow:0 1px 0 #8a2615}
+.btn.primary.start .go-kbd{border-color:rgba(255,255,255,.55);text-shadow:none}
 .home-sum{margin:0;color:var(--fg);font-size:13.5px;text-align:center}
 .home-best{font-family:var(--f-mono);color:var(--brass);font-size:13px}
 .home-sub{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
@@ -333,7 +337,7 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
           <button data-v="120">特上<small>¥3,500・120秒</small></button>
         </div>
       </div>
-      <button class="btn primary big" id="go">はじめる<kbd class="go-kbd">Enter</kbd></button>
+      <button class="btn primary big start" id="go">はじめる<kbd class="go-kbd">Enter</kbd></button>
       <p class="home-sum"><span id="home-sum"></span> <span class="home-best" id="best"></span></p>
       <div class="home-sub">
         <button class="btn" id="open-settings">⚙ 設定</button>
@@ -348,7 +352,7 @@ body[data-screen="home"] .wrap{min-height:100dvh;display:flex;flex-direction:col
   <section class="screen" id="s-menu" hidden>
     <div class="cta settings-top">
       <button class="btn" id="back-home">← ホーム</button>
-      <button class="btn primary" id="go2">この設定ではじめる</button>
+      <button class="btn primary start" id="go2">この設定ではじめる</button>
     </div>
     <div class="card">
       <h2>電鍵</h2>
