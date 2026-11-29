@@ -14,7 +14,7 @@
   --fg:#e9efe9; --muted:#93aeab;
   --brass:#e6ab4a; --brass-d:#a9792b;
   --tape:#f0e5c8; --tape-ink:#33271a;
-  --bad:#f0694b; --good:#8fd6ad;
+  --bad:#f0694b; --good:#8fd6ad; --cur:#6cc6ec;
   --f-display:"DotGothic16","Zen Kaku Gothic New",system-ui,sans-serif;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -100,9 +100,9 @@ canvas.tape{width:100%;height:100%;display:block}
 .queue{position:absolute;right:0;top:6px;font-size:12px;color:var(--muted);font-family:var(--f-mono)}
 .word{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 14px;font-family:var(--f-display);font-size:clamp(38px,9vw,72px);line-height:1.1;min-height:1.6em}
 .gl{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--fg);transition:color .15s}
-.gl b{font-weight:400}
+.gl b{font-weight:400;border-bottom:4px solid transparent;padding-bottom:2px} /* 全文字に同じ下線の場所をとって、今の文字だけ色をつける（縦位置がずれない） */
 .gl.done{color:var(--good)}
-.gl.cur b{border-bottom:4px solid var(--brass);padding-bottom:2px}
+.gl.cur b{border-bottom-color:var(--cur)}
 .gl .hint{font-size:16px;color:var(--brass);min-height:10px}
 .gl .hint.off{visibility:hidden}
 .gl.done .hint{color:var(--good)}
@@ -128,7 +128,7 @@ canvas.tape{width:100%;height:100%;display:block}
 
 /* 結果 */
 .result-head{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap}
-.score-big{font-family:var(--f-mono);font-size:64px;font-weight:600;color:var(--brass);line-height:1;font-variant-numeric:tabular-nums}
+.score-big{font-family:var(--f-mono);font-size:64px;font-weight:600;color:var(--brass);line-height:1.2;font-variant-numeric:tabular-nums}
 .rank{font-family:var(--f-display);font-size:28px}
 .newrec{color:var(--good);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
