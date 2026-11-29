@@ -152,7 +152,8 @@ canvas.tape{width:100%;height:100%;display:block}
 .missed .mchip{display:inline-flex;gap:6px;align-items:center;background:var(--panel-2);border-radius:6px;padding:2px 8px;margin:3px 4px 0 0;color:var(--fg);font-family:var(--f-mono)}
 
 /* 自由練習 */
-.freeout{font-family:var(--f-mono);font-size:24px;letter-spacing:.1em;min-height:110px;white-space:pre-wrap;word-break:break-all;background:var(--panel-2);border-radius:8px;padding:12px}
+.freeout{font-family:var(--f-mono);font-size:24px;letter-spacing:.1em;line-height:1.4;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:var(--panel-2);border-radius:8px;padding:12px}
+.freeout::-webkit-scrollbar{display:none}
 .freeout .caret{display:inline-block;width:10px;height:1em;background:var(--brass);vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:8px 10px;font-family:var(--f-mono);font-size:14px;flex:1;min-width:0}
@@ -184,7 +185,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   #s-free .row .btn.small{padding:4px 8px}
   #s-free .row .seg button{padding:4px 9px;font-size:13px}
   #s-free .row .buf{min-width:0;overflow:hidden}
-  .freeout{min-height:48px;font-size:20px;padding:8px 10px}
+  .freeout{font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body[data-screen="free"] .ver{display:none}
@@ -1227,7 +1228,7 @@ function renderBest(){
 /* ---------- 自由練習 ---------- */
 let freeText='';
 function freeAppend(c){if(c===' '&&(freeText===''||freeText.endsWith(' ')))return;freeText+=c;renderFree()}
-function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></span>';updateEst();renderTree()}
+function renderFree(){const o=$('#f-out');o.innerHTML=ez(freeText)+'<span class="caret"></span>';o.scrollLeft=o.scrollWidth;updateEst();renderTree()} // 1行で折り返さず、新しい文字が見えるよう右端へ送る
 
 /* 符号ツリー（欧文）：上の段の真ん中がスタート。右へ E・I・S・H、左へ T・M・O と並び、そこから下へ枝が伸びる。
    丸は短点で終わる文字、四角は長点で終わる文字。座標は [x, y, ラベルの向き(-1=左上, 1=右上)] */
