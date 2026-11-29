@@ -141,6 +141,10 @@ canvas.tape{width:100%;height:100%;display:block}
 .pk.on{background:var(--brass);color:#2a1d07}
 .pk.on small{color:#5a3f12}
 .pk.straight{max-width:460px}
+.pk .kh{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;font-family:var(--f-mono);font-size:11px;line-height:1;color:var(--fg)}
+.pk .kh kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:rgba(0,0,0,.18)}
+.pk.on .kh{color:#2a1d07}.pk.on .kh kbd{border-color:rgba(42,29,7,.45);background:transparent}
+@media (hover:none){.pk .kh{display:none}}
 
 /* 結果 */
 .result-head{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap}
@@ -152,7 +156,8 @@ canvas.tape{width:100%;height:100%;display:block}
 .missed .mchip{display:inline-flex;gap:6px;align-items:center;background:var(--panel-2);border-radius:6px;padding:2px 8px;margin:3px 4px 0 0;color:var(--fg);font-family:var(--f-mono)}
 
 /* 自由練習 */
-.freeout{font-family:var(--f-mono);font-size:24px;letter-spacing:.1em;min-height:110px;white-space:pre-wrap;word-break:break-all;background:var(--panel-2);border-radius:8px;padding:12px}
+.freeout{font-family:var(--f-mono);font-size:24px;letter-spacing:.1em;line-height:1.4;white-space:pre;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;background:var(--panel-2);border-radius:8px;padding:12px}
+.freeout::-webkit-scrollbar{display:none}
 .freeout .caret{display:inline-block;width:10px;height:1em;background:var(--brass);vertical-align:-2px;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:8px 10px;font-family:var(--f-mono);font-size:14px;flex:1;min-width:0}
@@ -184,7 +189,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
   #s-free .row .btn.small{padding:4px 8px}
   #s-free .row .seg button{padding:4px 9px;font-size:13px}
   #s-free .row .buf{min-width:0;overflow:hidden}
-  .freeout{min-height:48px;font-size:20px;padding:8px 10px}
+  .freeout{font-size:20px;padding:8px 10px}
   #s-free .padkeys .pk{height:64px}
   #s-free .tree-card .sub{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body[data-screen="free"] .ver{display:none}
@@ -854,11 +859,14 @@ addEventListener('blur',releaseAll);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
 
 /* 画面上の電鍵 */
+// PC では、そのボタンをどのキーで打てるかをボタンの中に出す（タッチだけの端末では CSS で隠す）
+function keysFor(r){return r==='s'?S.straightKeys:((r==='.')!==!!S.reverse?S.dotKeys:S.dashKeys)}
+function keyHint(r){const k=keysFor(r);return k.length?'<span class="kh">'+k.map(c=>'<kbd>'+esc(kn(c))+'</kbd>').join('')+'</span>':''}
 function buildPads(){
  $$('.padkeys').forEach(box=>{
   box.innerHTML=S.keyType==='paddle'
-   ?'<button class="pk" data-r="."><span class="code" style="vertical-align:middle"><i class="d" style="width:12px;height:12px;border-radius:6px"></i></span><small>短点</small></button><button class="pk" data-r="-"><span class="code"><i class="h" style="width:38px;height:12px;border-radius:6px"></i></span><small>長点</small></button>'
-   :'<button class="pk straight" data-r="s">電鍵<small>押している長さで短点・長点</small></button>';
+   ?'<button class="pk" data-r="."><span class="code" style="vertical-align:middle"><i class="d" style="width:12px;height:12px;border-radius:6px"></i></span><small>短点</small>'+keyHint('.')+'</button><button class="pk" data-r="-"><span class="code"><i class="h" style="width:38px;height:12px;border-radius:6px"></i></span><small>長点</small>'+keyHint('-')+'</button>'
+   :'<button class="pk straight" data-r="s">電鍵<small>押している長さで短点・長点</small>'+keyHint('s')+'</button>';
   box.querySelectorAll('.pk').forEach(b=>{
    const r=b.dataset.r;
    b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}input(r,true)});
@@ -915,7 +923,7 @@ function applySettings(){
  $('#wpm-o').textContent=S.wpm+' WPM';$('#gap-o').textContent='×'+(+S.gap).toFixed(1);$('#freq-o').textContent=S.freq+' Hz';$('#vol-o').textContent=Math.round(S.vol*100)+'%';
  $('#wpm-note').textContent=`短点 ${Math.round(U())} ms ・ 長点 ${Math.round(U()*3)} ms（PARIS 基準で1分に${S.wpm}語）`+(S.keyType==='straight'&&S.adaptive?'。自動追従では、この速さから打ち始めて合わせていきます。':'');
  if(osc)osc.frequency.value=S.freq;
- buildPads();renderKeys();renderBest();renderChart();renderHome();
+ renderKeys();renderBest();renderChart();renderHome();
  if(screen==='free')renderFree();
 }
 for(const id of ['wpm','gap','freq','vol']){
@@ -927,6 +935,7 @@ function renderKeys(){
  const rows=S.keyType==='paddle'?[['dotKeys','短点（左パドル）'],['dashKeys','長点（右パドル）']]:[['straightKeys','電鍵']];
  $('#keylist').innerHTML=rows.map(([k,l])=>`<div><span style="min-width:118px;color:var(--muted)">${l}</span>${S[k].map(c=>`<kbd>${esc(kn(c))}</kbd>`).join('')}
   <button class="btn small" data-add="${k}">${capturing===k?'キーを押してください…':'追加'}</button><button class="btn small" data-reset="${k}">初期値</button></div>`).join('');
+ buildPads(); // キーの割り当てが変わったら、ボタンに出しているキーも描き直す
 }
 $('#keylist').addEventListener('click',e=>{
  const a=e.target.closest('[data-add]'),r=e.target.closest('[data-reset]');
@@ -1227,7 +1236,7 @@ function renderBest(){
 /* ---------- 自由練習 ---------- */
 let freeText='';
 function freeAppend(c){if(c===' '&&(freeText===''||freeText.endsWith(' ')))return;freeText+=c;renderFree()}
-function renderFree(){$('#f-out').innerHTML=ez(freeText)+'<span class="caret"></span>';updateEst();renderTree()}
+function renderFree(){const o=$('#f-out');o.innerHTML=ez(freeText)+'<span class="caret"></span>';o.scrollLeft=o.scrollWidth;updateEst();renderTree()} // 1行で折り返さず、新しい文字が見えるよう右端へ送る
 
 /* 符号ツリー（欧文）：上の段の真ん中がスタート。右へ E・I・S・H、左へ T・M・O と並び、そこから下へ枝が伸びる。
    丸は短点で終わる文字、四角は長点で終わる文字。座標は [x, y, ラベルの向き(-1=左上, 1=右上)] */
