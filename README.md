@@ -74,11 +74,25 @@ npx serve .
 3. **Branch** で `main`、フォルダで `/ (root)` を選んで **Save** を押します。
 4. 1〜2分待つと https://thithi7110.github.io/morsushida/ で遊べるようになります。
 
+## 検索エンジン向けの設定
+
+- `index.html` の `<head>` に、検索結果に出る説明文（description）、正規の URL（canonical）、SNS で共有したときのカード（OGP / Twitter）、構造化データ（JSON-LD の VideoGame）を入れています。共有カードの画像は `assets/img/og.jpg`（1200×630）です。
+- `sitemap.xml` に、公開ページの URL を書いています。
+- `robots.txt` は置いていません。GitHub Pages のプロジェクトサイト（`/morsushida/`）では、ドメインの直下（`https://thithi7110.github.io/robots.txt`）にしか置けないためです。置かなくても、検索エンジンは全ページを見られます。
+
+### Google Search Console に登録する
+
+1. https://search.google.com/search-console を開き、「URL プレフィックス」に `https://thithi7110.github.io/morsushida/` と入れます。
+2. 所有権の確認方法で「HTML ファイル」を選び、表示されたファイル（`google〜.html`）をダウンロードして、リポジトリの直下に置いて `main` に入れます。公開されたら「確認」を押します。
+3. 左のメニューの「サイトマップ」で `sitemap.xml` を送信します。
+4. 「URL 検査」でトップページの URL を入れ、「インデックス登録をリクエスト」を押します。検索結果に出るまで、数日から数週間かかります。
+
 ## ファイル構成
 
 ```
 docs/SPEC.md        仕様書（ルール、判定、音、表示、素材）
 index.html          ゲーム本体（HTML / CSS / JavaScript を1ファイルにまとめています）
+sitemap.xml         検索エンジン向けのページ一覧
 assets/img/         画像素材（寿司、皿、レーン、背景、エフェクト、電鍵）
 ```
 
