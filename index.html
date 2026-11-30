@@ -382,6 +382,15 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
 #s-game.hurry .timebar i{background:var(--bad)}
 #s-game.hurry #g-left{color:var(--bad)}
 .home-credit{margin:0;font-size:11px;line-height:1.6;color:var(--muted);opacity:.85;text-align:center}
+/* ホームの下（スクロールした先）に置く紹介文。ホーム以外では出さない */
+.about{max-width:720px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-left,0px)) 48px max(16px,env(safe-area-inset-right,0px))}
+body:not([data-screen="home"]) .about{display:none}
+.about-in{background:rgba(21,51,58,.78);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.about h2{font-size:18px;margin:0 0 8px;color:var(--brass)}
+.about h3{font-size:15px;margin:18px 0 6px}
+.about p,.about li{font-size:14px;line-height:1.8;color:var(--fg)}
+.about p{margin:0}
+.about ul,.about ol{margin:0;padding-left:1.4em}
 </style>
 <style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 </head>
@@ -607,6 +616,37 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
     <div class="padkeys"></div>
   </section>
 </div>
+
+<!-- 紹介文（検索エンジンと、はじめての人向け） -->
+<section class="about" aria-labelledby="about-h">
+  <div class="about-in">
+    <h2 id="about-h">トンツーレジについて</h2>
+    <p>トンツーレジは、モールス信号（CW）をゲーム感覚で練習できる無料のブラウザゲームです。スーパーのレジに流れてくる商品のお題をモールス符号で打って、どんどんレジに通していきます。インストールや登録は不要で、パソコンでもスマホでもすぐに遊べます。</p>
+    <h3>こんな人におすすめ</h3>
+    <ul>
+      <li>アマチュア無線で CW（電信）を始めたい人</li>
+      <li>モールス符号を覚えたいけれど、単調な練習が続かない人</li>
+      <li>パドル（エレキー）やストレートキー（縦振り電鍵）の打ち方を身につけたい人</li>
+      <li>和文モールスも練習したい人</li>
+    </ul>
+    <h3>できること</h3>
+    <ul>
+      <li>欧文（A〜Z・数字・記号）と和文のモールス符号に対応</li>
+      <li>パドル（ヤンビック A／B）とストレートキーの両方で練習できます。USB 接続の電鍵アダプタも使えます</li>
+      <li>お題は 1文字・単語・長文・和文から選べます</li>
+      <li>速度（5〜40 WPM）やサイドトーンの高さ、音量を調整できます</li>
+      <li>お題の下に符号のヒントが出るので、符号をまだ覚えていなくても始められます</li>
+      <li>自由練習では、符号ツリーを見ながら好きな文字を打てます</li>
+    </ul>
+    <h3>遊び方</h3>
+    <ol>
+      <li>レベル、お題、シフト（60秒・90秒・120秒）を選んで「はじめる」を押します。</li>
+      <li>いちばん前の商品の札に書かれたお題を、モールス符号で打ちます。</li>
+      <li>打ち終わると商品がレジを通り、値段が売上に入ります。ノーミスで続けると倍率が上がります。</li>
+      <li>時間切れで終了です。売上がレシートで出ます。</li>
+    </ol>
+  </div>
+</section>
 
 <div class="overlay" id="chart" hidden>
   <div class="card">
