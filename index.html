@@ -71,6 +71,7 @@ input[type=range]{width:100%;accent-color:var(--brass)}
 .btn.primary{background:var(--brass);color:#2a1d07;border-color:var(--brass);font-weight:700;font-size:17px;padding:12px 26px}
 .btn.primary:hover{background:#f1bb5f}
 .cta{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.r-cta{margin-bottom:12px}
 .best{font-family:var(--f-mono);color:var(--muted);font-size:13px;margin-left:auto}
 
 /* 紙テープ */
@@ -562,6 +563,10 @@ body:not([data-screen="home"]) .about{display:none}
 
   <!-- 結果 -->
   <section class="screen" id="s-result" hidden>
+    <div class="cta r-cta">
+      <button class="btn primary" id="r-again">もう一度</button>
+      <button class="btn" id="r-menu">ホームへ</button>
+    </div>
     <div class="card receipt">
       <p class="r-shop">トンツーレジ</p>
       <h2 id="r-title">結果</h2>
@@ -578,10 +583,6 @@ body:not([data-screen="home"]) .about{display:none}
     <div class="card">
       <h2>この条件のランキング</h2>
       <ol class="ranking" id="r-ranking"></ol>
-    </div>
-    <div class="cta">
-      <button class="btn primary" id="r-again">もう一度</button>
-      <button class="btn" id="r-menu">ホームへ</button>
     </div>
   </section>
 
