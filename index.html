@@ -163,7 +163,7 @@ canvas.tape{width:100%;height:100%;display:block}
 .receipt .r-shop{font-family:var(--f-display);font-size:26px;letter-spacing:.12em;text-align:center;color:var(--ink);margin:0 0 2px}
 .receipt .sub,.receipt .stat span,.receipt .missed{color:var(--ink-2)}
 .receipt .score-big,.receipt .rank{color:var(--ink)}
-.receipt .pl.gain,.receipt .newrec{color:#1f7a4a}.receipt .pl.loss{color:#b3322a}
+.receipt .newrec{color:#1f7a4a}
 .receipt .result-head{justify-content:space-between}
 .receipt .stats{grid-template-columns:1fr;gap:0;border-top:1px dashed var(--rule);margin-top:14px;padding-top:4px}
 .receipt .stat{display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:none;border:none;border-bottom:1px dotted #d3c9b7;border-radius:0;padding:5px 2px}
@@ -325,8 +325,7 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
 @keyframes banner{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%)}}
 .desk.flash{animation:flash .4s}
 @keyframes flash{0%{box-shadow:inset 0 0 0 999px rgba(230,171,74,.22)}100%{box-shadow:none}}
-.pl{font-family:var(--f-display);font-size:30px;line-height:1.2}
-.pl.gain{color:var(--good)}.pl.loss{color:var(--bad)}
+.r-items{font-family:var(--f-mono);font-size:30px;font-weight:600;line-height:1.2}
 .ranking{margin:0;padding-left:1.6em;font-family:var(--f-mono);display:grid;gap:4px;font-variant-numeric:tabular-nums}
 .ranking li.me{color:var(--brass);font-weight:600}
 .ranking li span{color:var(--muted);margin-left:12px;font-size:12px}
@@ -417,11 +416,11 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
         </div>
       </div>
       <div class="pick" role="group" aria-label="コース">
-        <div class="pick-label">詰め放題コース</div>
+        <div class="pick-label">シフト</div>
         <div class="seg fill" data-set="course" data-type="num" style="--n:3">
-          <button data-v="60">小袋<small>¥1,000・60秒</small></button>
-          <button data-v="90">中袋<small>¥2,000・90秒</small></button>
-          <button data-v="120">大袋<small>¥3,500・120秒</small></button>
+          <button data-v="60">ショート<small>60秒</small></button>
+          <button data-v="90">レギュラー<small>90秒</small></button>
+          <button data-v="120">ロング<small>120秒</small></button>
         </div>
       </div>
       <button class="btn primary big start" id="go">はじめる<kbd class="go-kbd">Enter</kbd></button>
@@ -430,7 +429,7 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
         <button class="btn" id="open-settings">⚙ 設定</button>
         <button class="btn free-btn" id="go-free">自由練習<small>ツリーを見ながら自由に打つ</small></button>
       </div>
-      <p class="home-credit">スーパーの詰め放題を、モールス信号のレジ打ちで。袋の値段より多く通せたらお得です。</p>
+      <p class="home-credit">流れてくる商品を、モールス信号でどんどんレジに通そう。時間内にいくら売り上げられるかな？</p>
     </div>
   </section>
 
@@ -528,7 +527,7 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
     <div class="timebar"><i id="g-time"></i></div>
     <div class="hud">
       <div class="stat"><span>残り時間</span><b id="g-left">60.0</b></div>
-      <div class="stat sales"><span>通した金額 <em id="g-target"></em></span><b id="g-sales">¥0</b></div>
+      <div class="stat sales"><span>売上</span><b id="g-sales">¥0</b></div>
       <div class="stat"><span>ノーミス連続</span><b id="g-streak">0</b><em id="g-mult" class="mult"></em></div>
       <div class="stat"><span>通した商品</span><b id="g-done">0</b></div>
     </div>
@@ -558,8 +557,8 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
       <p class="r-shop">トンツーレジ</p>
       <h2 id="r-title">結果</h2>
       <div class="result-head">
-        <div><div class="sub">通した金額</div><div class="score-big" id="r-score">¥0</div></div>
-        <div><div class="sub" id="r-course"></div><div class="pl" id="r-pl"></div></div>
+        <div><div class="sub">売上</div><div class="score-big" id="r-score">¥0</div></div>
+        <div><div class="sub">通した商品</div><div class="r-items" id="r-items"></div></div>
         <div><div class="sub">称号</div><div class="rank" id="r-rank"></div></div>
       </div>
       <div class="newrec" id="r-new"></div>
@@ -1008,9 +1007,9 @@ function fx(name,rect,cls){
  document.body.appendChild(f);setTimeout(()=>f.remove(),900);
 }
 const LEVELNAME={char:'1文字',short:'短い単語',long:'長文・コール',wabun:'和文'};
-const COURSES={60:{name:'小袋',price:1000},90:{name:'中袋',price:2000},120:{name:'大袋',price:3500}};
+const COURSES={60:{name:'ショート'},90:{name:'レギュラー'},120:{name:'ロング'}};
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
-function infoLine(){return `詰め放題 ${COURSES[G.course].name} ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
+function infoLine(){return `${COURSES[G.course].name}シフト ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
 
 /* 効果音（サイドトーンとは別に、控えめな音量で） */
 function sfx(notes,type='sine',vol=1){
@@ -1031,7 +1030,6 @@ const SFX={
  win:()=>sfx([[784,0,.15],[988,.12,.15],[1175,.24,.15],[1568,.36,.6]],'triangle'),
  speed:()=>sfx([[660,0,.08],[880,.06,.08],[1175,.12,.08],[1568,.18,.3]],'square',.35),
  last:n=>sfx([[n===1?1760:1320,0,.07]],'sine',.6),
- lose:()=>sfx([[392,0,.25],[370,.25,.25],[349,.5,.6]],'triangle',.7),
 };
 
 function travelTime(level){ // 商品がベルトの端から端まで流れる時間
@@ -1052,7 +1050,6 @@ function startGame(){
  document.querySelectorAll('#s-game .stat').forEach(el=>el.classList.remove('bump','pen'));
  show('game');
  $('#g-info').textContent=infoLine();
- $('#g-target').textContent='/ 袋 '+yen(COURSES[G.course].price);
  $('#g-left').textContent=G.course.toFixed(1);$('#g-time').style.transform='scaleX(1)';
  $('#g-sales').textContent='¥0';$('#g-streak').textContent='0';$('#g-mult').textContent='';$('#g-done').textContent='0';
  $('#g-word').innerHTML='';$('#g-msg').textContent='';
@@ -1224,8 +1221,7 @@ function endGame(aborted){
  G.lastCd=0;$('#g-last').hidden=true;$('#s-game').classList.remove('hurry');
  G.slips.forEach(s=>s.el.remove());G.slips=[];
  if(aborted){show('home');return}
- const price=COURSES[G.course].price,diff=G.sales-price;
- setTimeout(()=>(diff>=0?SFX.win:SFX.lose)(),150);
+ setTimeout(()=>SFX.win(),150);
  const min=Math.max(1,G.course+G.bonus-G.penalty)/60,cpm=G.correct/min,total=G.correct+G.miss;
  const rank=RANKS.filter(r=>cpm>=r[0]).pop()[1];
  const all=store.get('morseuchi.rank',{}),list=all[rankKey()]||[];
@@ -1235,10 +1231,9 @@ function endGame(aborted){
  const pos=all[rankKey()].indexOf(entry);
  $('#r-title').textContent='結果 ・ '+infoLine();
  $('#r-score').textContent=yen(G.sales);$('#r-rank').textContent=rank;
- $('#r-course').textContent=`詰め放題 ${COURSES[G.course].name} ${yen(price)} に対して`;
- const pl=$('#r-pl');pl.className='pl '+(diff>=0?'gain':'loss');pl.textContent=diff>=0?`${yen(diff)} お得！`:`${yen(-diff)} 損…`;
+ $('#r-items').textContent=`${G.done} 個`;
  $('#r-new').textContent=G.sales>prevBest&&G.sales>0?(prevBest?`自己ベスト更新（前回 ${yen(prevBest)}）`:'はじめての記録'):(pos>=0?`この条件で ${pos+1} 位`:'');
- const st=[['通した商品',`${G.done} 個（メロン ${G.urgentDone}）`],['ノーミス',`${G.perfect} 個（+${G.bonus}秒）`],['到達スピード',`Lv${G.lv}`],['流れた商品',G.lost+' 個'],['最大連続',G.maxStreak+' 個'],['正しく打った文字',G.correct+' 字'],['ミス',G.miss+' 回'+(G.penalty?`（−${G.penalty}秒）`:'')],['正確さ',total?Math.round(G.correct/total*100)+'%':'—'],['速さ',`${Math.round(cpm)} 字/分（約${(cpm/5).toFixed(1)} WPM）`]];
+ const st=[['メロン',`${G.urgentDone} 個`],['ノーミス',`${G.perfect} 個（+${G.bonus}秒）`],['到達スピード',`Lv${G.lv}`],['流れた商品',G.lost+' 個'],['最大連続',G.maxStreak+' 個'],['正しく打った文字',G.correct+' 字'],['ミス',G.miss+' 回'+(G.penalty?`（−${G.penalty}秒）`:'')],['正確さ',total?Math.round(G.correct/total*100)+'%':'—'],['速さ',`${Math.round(cpm)} 字/分（約${(cpm/5).toFixed(1)} WPM）`]];
  $('#r-stats').innerHTML=st.map(([a,b])=>`<div class="stat"><span>${a}</span><b style="font-size:18px">${b}</b></div>`).join('');
  const mm=Object.entries(G.missMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
  $('#r-missed').innerHTML=mm.length?'つまずいた文字　'+mm.map(([c,n])=>`<span class="mchip"><b>${ez(c)}</b>${codeHTML(TABLES[G.table][c]||'')}×${n}</span>`).join(''):'';
