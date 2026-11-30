@@ -232,6 +232,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .belt-end{left:0;background:linear-gradient(90deg,rgba(120,30,20,.55),transparent);color:#fff}
 .belt-in{right:0;background:linear-gradient(270deg,rgba(58,39,22,.8),transparent);color:#fff}
 .tg{position:absolute;top:30px;left:0;width:150px;display:flex;flex-direction:column;align-items:center;will-change:transform;z-index:2;white-space:nowrap}
+.tg.slide{transition:transform .4s ease-out}
 .tg.enter .dish,.tg.enter .tag{animation:enter .35s ease-out}
 @keyframes enter{from{opacity:0;transform:scale(.6)}}
 .tg .dish{position:relative;width:130px;height:110px;transition:transform .15s}
@@ -955,7 +956,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.1.1';
+const VERSION='v0.1.2';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1221,7 +1222,19 @@ function loseSlip(w){
  w.el.classList.remove('active','late');w.el.classList.add('lost');setTimeout(()=>w.el.remove(),700);
  E.buf='';renderBuf();
  if(!G.slips.some(s=>s.state==='belt')){spawn(0);G.nextSpawn=performance.now()+G.travel/3}
+ else giveRoom();
  renderWord();
+}
+// 流れたあと、次のお題が締切の近くにいると打つ前にまた流れてしまうので、
+// ベルト上の商品をまとめて少し戻し、次のお題に travel の 55% 以上の時間を残す
+const ROOM=.55;
+function giveRoom(){
+ const f=active();if(!f)return;
+ const span=$('#g-belt').clientWidth-46;if(span<=0)return;
+ const pEnd=1+(46+(f.el.offsetWidth||150)/2)/span,d=ROOM-(pEnd-f.p);
+ if(d<=0)return;
+ for(const s of G.slips)if(s.state==='belt'){s.p-=d;s.el.classList.add('slide');setTimeout(()=>s.el.classList.remove('slide'),450)}
+ G.nextSpawn+=d*G.travel;
 }
 function tick(){
  if(!G.running||screen!=='game')return;
