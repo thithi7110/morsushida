@@ -1217,7 +1217,7 @@ function lastCount(left){
  if(!n)return;
  el.textContent=n;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');SFX.last(n);
 }
-const RANKS=[[0,'見習い電信手'],[10,'新人通信士'],[20,'通信士'],[35,'一級通信士'],[50,'ベテラン通信士'],[70,'伝説の電信手']];
+const RANKS=[[0,'見習いレジ係'],[10,'新人レジ係'],[20,'一人前のレジ係'],[35,'ベテランレジ係'],[50,'レジ主任'],[70,'伝説のレジ打ち']];
 const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
 function endGame(aborted){
  G.running=false;clearInterval(G.cd);resetBanner();releaseAll();stopPlay();
