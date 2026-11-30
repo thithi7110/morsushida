@@ -321,7 +321,7 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
 @keyframes bump{40%{transform:scale(1.18)}}
 .banner{position:absolute;left:50%;top:50%;padding:4px 18px;border-radius:8px;background:rgba(15,36,39,.85);transform:translate(-50%,-50%);font-family:var(--f-display);font-size:clamp(26px,6vw,44px);color:var(--brass);
   white-space:nowrap;opacity:0;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.45);z-index:5}
-.banner.show{animation:banner 1.3s ease-out}
+.banner.show{animation:banner 1.6s ease-out}
 @keyframes banner{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-80%)}}
 .desk.flash{animation:flash .4s}
 @keyframes flash{0%{box-shadow:inset 0 0 0 999px rgba(230,171,74,.22)}100%{box-shadow:none}}
@@ -1046,7 +1046,7 @@ function startGame(){
  Object.assign(G,{running:false,level:S.level,course:S.course,table:S.level==='wabun'?'wabun':'intl',correct:0,miss:0,done:0,urgentDone:0,perfect:0,lost:0,sales:0,streak:0,maxStreak:0,bonus:0,penalty:0,lastCd:0,missMap:{},slips:[],seq:0,lv:1,lastT:0});
  G.travel=travelTime(G.level)*({slow:2.2,normal:1.5,fast:1}[S.lane]||2.2);G.travel0=G.travel;$('#g-lv').textContent='Lv1';
  // 前のゲームの表示を残さない（表示済みのお題の番号、バナーや光る演出。画面に戻るとアニメーションが再生し直されるため）
- shownId=-1;clearTimeout(G.bt);
+ shownId=-1;resetBanner();
  const bn=$('#g-banner');bn.classList.remove('show');bn.textContent='';
  $('#g-lv').classList.remove('up');$('.desk').classList.remove('flash');$('#g-word').classList.remove('shake');
  document.querySelectorAll('#s-game .stat').forEach(el=>el.classList.remove('bump','pen'));
@@ -1102,7 +1102,16 @@ function renderWord(){
   return `<span class="gl ${st}"><b>${ez(g)}</b><span class="hint${hint?'':' off'}">${us.map(u=>u.i!==w.idx?codeHTML(u.code):w.bad?codeHTML(u.code,0,true):codeHTML(u.code,...okCount(u.code))).join('<s></s>')}</span></span>`;
  }).join('');
 }
-function banner(t){const el=$('#g-banner');el.textContent=t;el.classList.remove('show');void el.offsetWidth;el.classList.add('show')}
+// バナーは順番待ちにして、1つずつ最後まで見せる（重なったら前のが終わってから次を出す）
+const BANNER_MS=1600,bannerQ=[];let bannerBusy=false;
+function banner(t,onShow){bannerQ.push([t,onShow]);if(!bannerBusy)nextBanner()}
+function nextBanner(){
+ const it=bannerQ.shift();if(!it){bannerBusy=false;return}
+ bannerBusy=true;const el=$('#g-banner');el.textContent=it[0];el.classList.remove('show');void el.offsetWidth;el.classList.add('show');
+ if(it[1])it[1]();
+ G.bt=setTimeout(nextBanner,BANNER_MS);
+}
+function resetBanner(){clearTimeout(G.bt);bannerQ.length=0;bannerBusy=false;$('#g-banner').classList.remove('show')}
 function bump(sel){const el=$(sel).closest('.stat');el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}
 function flyText(fromEl,text,toSel){
  const a=fromEl.getBoundingClientRect(),b=$(toSel).getBoundingClientRect();
@@ -1145,19 +1154,20 @@ function laneUp(){
  if(G.done%5!==0||G.lv>=10)return;
  G.lv++;G.travel=Math.max(G.travel0*.35,G.travel*.88);G.nextSpawn=Math.min(G.nextSpawn,performance.now()+G.travel/3);
  const lv=$('#g-lv');lv.textContent='Lv'+G.lv;lv.classList.remove('up');void lv.offsetWidth;lv.classList.add('up');
- clearTimeout(G.bt);G.bt=setTimeout(()=>{if(G.running){banner(`ベルト加速！ Lv${G.lv}`);SFX.speed()}},G.streak%5===0?1300:250);
+ banner(`ベルト加速！ Lv${G.lv}`,()=>SFX.speed());
 }
 function completeSlip(w){
- w.state='done';G.done++;laneUp();
+ w.state='done';G.done++;
  const perfect=!w.missed,mult=perfect?1+Math.min(G.streak,10)*.1:1;
  const earned=Math.round(w.fee*mult/10)*10;
  G.sales+=earned;if(w.urgent)G.urgentDone++;
  if(perfect){
   G.perfect++;G.streak++;G.maxStreak=Math.max(G.maxStreak,G.streak);addBonus(1);
-  if(G.streak%5===0){const add=addBonus(2);banner(`${G.streak}連続ノーミス！`+(add>0?' 延長':''));fx('combo',$('#g-banner').getBoundingClientRect(),'big');SFX.combo();
+  if(G.streak%5===0){const add=addBonus(2);banner(`${G.streak}連続ノーミス！`+(add>0?' 延長':''),()=>{fx('combo',$('#g-banner').getBoundingClientRect(),'big');SFX.combo()});
    const d=$('.desk');d.classList.remove('flash');void d.offsetWidth;d.classList.add('flash')}
   else (w.urgent?SFX.urgent:SFX.coin)();
  }else{G.streak=0;SFX.coin()}
+ laneUp(); // 連続ノーミスの数を更新してから。両方そろったら「連続」→「加速」の順に出る
  renderSlip(w);w.el.classList.remove('active','late');w.el.classList.add('sent');
  fx('correct',w.el.querySelector('.dish').getBoundingClientRect());flyText(w.el,'+'+yen(earned)+(perfect?'':''),'#g-sales');bump('#g-sales');
  setTimeout(()=>w.el.remove(),1000);
@@ -1210,7 +1220,7 @@ function lastCount(left){
 const RANKS=[[0,'見習い電信手'],[10,'新人通信士'],[20,'通信士'],[35,'一級通信士'],[50,'ベテラン通信士'],[70,'伝説の電信手']];
 const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
 function endGame(aborted){
- G.running=false;clearInterval(G.cd);clearTimeout(G.bt);releaseAll();stopPlay();
+ G.running=false;clearInterval(G.cd);resetBanner();releaseAll();stopPlay();
  G.lastCd=0;$('#g-last').hidden=true;$('#s-game').classList.remove('hurry');
  G.slips.forEach(s=>s.el.remove());G.slips=[];
  if(aborted){show('home');return}
