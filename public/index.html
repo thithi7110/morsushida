@@ -122,6 +122,17 @@ canvas.tape{width:100%;height:100%;display:block}
 .gl .hint.off{visibility:hidden}
 .gl.done .hint{color:var(--good)}
 .word.shake{animation:shake .28s}
+/* お題の上の商品名と値段、下の「流れるまで」バー。打っている間は真ん中しか見られないので、ここに出す */
+.wmeta{display:flex;justify-content:center;align-items:center;gap:6px;min-height:28px;margin-bottom:6px;color:var(--muted);font-size:15px}
+.wmeta img{width:28px;height:28px;object-fit:contain}
+.wmeta b{color:var(--fg);font-family:var(--f-mono);font-weight:400}
+.wbar{width:100%;height:6px;max-width:420px;margin:12px auto 0;background:var(--panel-2);border-radius:3px;overflow:hidden}
+.wbar i{display:block;height:100%;background:var(--good);transform-origin:left;transform:scaleX(0)}
+.wbar.late i{background:var(--bad)}
+.desk.melon{border-color:var(--brass);box-shadow:inset 0 0 0 2px var(--brass),0 0 18px rgba(230,171,74,.35)}
+.desk.melon .wmeta{color:var(--brass);font-weight:700}
+.desk.melon .wmeta b{color:var(--brass)}
+.desk.melon .gl:not(.done){color:var(--brass)}
 @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 .rxline{margin-top:14px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:14px;min-height:24px}
 .rxline .bad{color:var(--bad)}
@@ -386,6 +397,9 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
   #s-game .gl{gap:4px}
   #s-game .gl .hint{font-size:13px}
   #s-game .rxline{margin-top:6px;font-size:12px;gap:8px;min-height:18px}
+  #s-game .wmeta{font-size:12px;min-height:22px;margin-bottom:2px}
+  #s-game .wmeta img{width:22px;height:22px}
+  #s-game .wbar{margin-top:6px;height:5px}
   #s-game .tape-wrap{height:40px}
   #s-game .padkeys .pk{height:76px;max-width:none}
   #s-game .gamebar #g-info{display:none}
@@ -572,7 +586,9 @@ body:not([data-screen="home"]) .about{display:none}
       <div class="lastcount" id="g-last" hidden></div>
     </div>
     <div class="desk">
+      <div class="wmeta" id="g-meta"></div>
       <div class="word" id="g-word"></div>
+      <div class="wbar" id="g-wbar"><i></i></div>
       <div class="rxline"><span>受信 <span class="buf" id="g-buf"></span></span><span id="g-msg"></span></div>
       <div class="count" id="g-count" hidden>3</div>
     </div>
@@ -1104,7 +1120,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.6.0';
+const VERSION='v0.7.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1247,7 +1263,7 @@ function startGame(){
  $('#g-info').textContent=infoLine();
  $('#g-left').textContent=G.course.toFixed(1);$('#g-time').style.transform='scaleX(1)';
  $('#g-sales').textContent='¥0';$('#g-streak').textContent='0';$('#g-mult').textContent='';$('#g-done').textContent='0';
- $('#g-word').innerHTML='';$('#g-msg').textContent='';
+ $('#g-word').innerHTML='';$('#g-meta').innerHTML='';$('.desk').classList.remove('melon');shownId=-1;$('#g-msg').textContent='';
  const cnt=$('#g-count');cnt.hidden=false;let n=3;cnt.textContent=n;beep(880,80);
  G.cd=setInterval(()=>{
   if(screen!=='game'){clearInterval(G.cd);return}
@@ -1285,8 +1301,12 @@ const active=()=>G.slips.find(s=>s.state==='belt');
 let shownId=-1;
 function renderWord(){
  const w=active();
- if(!w){$('#g-word').innerHTML='';shownId=-1;return}
+ if(!w){$('#g-word').innerHTML='';$('#g-meta').innerHTML='';$('.desk').classList.remove('melon');shownId=-1;return}
  G.slips.forEach(s=>s.el.classList.toggle('active',s===w));
+ if(shownId!==w.id){
+  $('#g-meta').innerHTML=`<img src="assets/img/item-${NETA[w.kind].img}.webp" alt=""><span>${w.urgent?'★ ':''}${NETA[w.kind].name}</span><b>${yen(w.fee)}</b>`;
+  $('.desk').classList.toggle('melon',!!w.urgent);
+ }
  shownId=w.id;
  $('#g-word').innerHTML=w.glyphs.map((g,gi)=>{
   const us=w.units.filter(u=>u.g===gi);
@@ -1409,9 +1429,17 @@ function tick(){
  }
  G.slips=G.slips.filter(s=>s.state==='belt'||s.el.isConnected);
  if(active()&&active().id!==shownId)renderWord();
+ wordBar();
  lastCount(left);
  if(left<=0){endGame(false);return}
  requestAnimationFrame(tick);
+}
+// お題の下のバー：いまのお題が流れるまでの残り（端に近づくと赤）
+function wordBar(){
+ const w=active(),bar=$('#g-wbar');
+ if(!w){bar.firstChild.style.transform='scaleX(0)';bar.classList.remove('late');return}
+ const pEnd=1+(46+(w.el.offsetWidth||150)/2)/Math.max(1,$('#g-belt').clientWidth-46),r=Math.max(0,Math.min(1,1-w.p/pEnd));
+ bar.firstChild.style.transform=`scaleX(${r})`;bar.classList.toggle('late',w.el.classList.contains('late'));
 }
 // 残り5秒からカウントダウン（ミスで一気に減ったときも、延長で5秒より戻ったときも追従する）
 function lastCount(left){
