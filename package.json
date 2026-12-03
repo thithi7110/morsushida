@@ -1,0 +1,12 @@
+{
+  "name": "tontsu-regi",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler d1 migrations apply tontsu-regi --local && wrangler dev",
+    "db:migrate": "wrangler d1 migrations apply tontsu-regi --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

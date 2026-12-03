@@ -1,4 +1,4 @@
-# トンツーレジ v0.1.2
+# トンツーレジ v0.2.0
 
 スーパーのレジのベルトを流れてくる商品のお題を、モールス信号で打って通していく練習ゲームです。時間内にいくら売り上げられるかを競います。パドル（エレキー）とストレートキーの両方に対応しています。
 
@@ -23,7 +23,16 @@
 - 「はじめて」では、文字の途中で手が止まってもミスにならず、続きを待ちます。
 - 数字のゼロは英字の O と見分けやすいように Ø と表示します（無線でよく使う書き方）。
 - 商品ごとに値段が決まっています（あめ玉 ¥30 〜 メロン ¥400）。長いお題や速いベルトほど高い商品が流れてきます。たまに料金2倍の商品が来て、そのぶん高い商品になります。
-- 結果画面には条件ごとのランキング（上位10件）が出ます。記録はブラウザの localStorage に保存されます。
+- 結果画面には条件（電鍵・お題・シフト）ごとのランキングが2つ出ます。
+  - **みんなのランキング**：ログインした人の自己ベスト上位10人と、自分の順位。
+  - **自分の記録**：この端末で遊んだ記録の上位10件（ブラウザの localStorage に保存）。
+- ログインしなくても遊べます。ゲストの記録はこの端末にだけ残り、みんなのランキングには載りません。
+
+### ログイン
+
+- ホーム画面の「ログイン」から、名前（1〜16文字）と合言葉（4文字以上）を入れるだけです。はじめての名前ならそのまま登録され、使われている名前なら合言葉が合えばログインします。
+- ゲストで遊んだ直後でも、結果画面からログインすれば、その回の記録をみんなのランキングに載せられます。
+- 合言葉は忘れると戻せません。10回続けてまちがえると、その名前は10分ロックされます。
 
 ### 操作キー（初期値）
 
@@ -48,42 +57,69 @@
 
 ## ローカルで動かす
 
-ビルドは不要です。依存パッケージもありません。
+Node.js（v20 以上）が必要です。
 
 ```powershell
-git clone https://github.com/thithi7110/morsushida.git C:\work\morsushida
-cd C:\work\morsushida
+git clone https://github.com/thithi7110/morsushida.git C:work	ontsu-regi
+cd C:work	ontsu-regi
+npm install
+npm run dev
 ```
 
-`index.html` をダブルクリックしてブラウザで開けば遊べます。ローカルサーバーで開く場合は次のどちらかを使ってください。
+http://localhost:8787 を開きます。ローカル用のデータベース（`.wrangler/`）が作られるので、ログインやランキングも試せます。
+
+`public/index.html` をダブルクリックして開いても遊べます。そのときはサーバーがないので、ログインとみんなのランキングは出ません。
+
+## 公開（Cloudflare Workers ＋ D1）
+
+ゲーム本体（`public/`）と API（`src/worker.js`）を1つの Worker にまとめ、https://ditditdah.bid/ で公開しています。データは D1（Cloudflare の SQLite）に入ります。どちらも無料枠で足ります。
+
+### はじめての公開
+
+1. Cloudflare にログインします（ブラウザが開きます）。
+
+   ```powershell
+   npx wrangler login
+   ```
+
+2. データベースを作ります。表示された `database_id` を `wrangler.jsonc` の `REPLACE_WITH_D1_ID` と置き換えます。
+
+   ```powershell
+   npx wrangler d1 create tontsu-regi
+   ```
+
+3. テーブルを作って、公開します。
+
+   ```powershell
+   npm run db:migrate
+   npm run deploy
+   ```
+
+   `wrangler.jsonc` の `routes` に `ditditdah.bid` を書いてあるので、DNS とSSL証明書は自動で設定されます（ドメインが同じ Cloudflare アカウントにあることが前提です）。数分で https://ditditdah.bid/ が開けるようになります。
+
+### 2回目からの更新
 
 ```powershell
-python -m http.server 8000
-# または
-npx serve .
+npm run deploy
 ```
 
-起動したら http://localhost:8000 を開きます。
+`migrations/` に新しい SQL を足したときは、先に `npm run db:migrate` を実行します。
 
-## GitHub Pages で公開する
+### 旧URL（GitHub Pages）
 
-1. GitHub のリポジトリで **Settings → Pages** を開きます。
-2. **Build and deployment** の **Source** で「Deploy from a branch」を選びます。
-3. **Branch** で `main`、フォルダで `/ (root)` を選んで **Save** を押します。
-4. 1〜2分待つと https://thithi7110.github.io/morsushida/ で遊べるようになります。
+リポジトリ直下の `index.html` と `404.html` は、https://thithi7110.github.io/morsushida/ を開いた人を https://ditditdah.bid/ に転送するためだけのページです。GitHub Pages の設定（`main` の `/ (root)`）はそのままにしておきます。
 
 ## 検索エンジン向けの設定
 
-- `index.html` の `<head>` に、検索結果に出る説明文（description）、正規の URL（canonical）、SNS で共有したときのカード（OGP / Twitter）、構造化データ（JSON-LD の VideoGame）を入れています。共有カードの画像は `assets/img/og.jpg`（1200×630）です。
-- `sitemap.xml` に、公開ページの URL を書いています。
-- `robots.txt` は置いていません。GitHub Pages のプロジェクトサイト（`/morsushida/`）では、ドメインの直下（`https://thithi7110.github.io/robots.txt`）にしか置けないためです。置かなくても、検索エンジンは全ページを見られます。
+- `public/index.html` の `<head>` に、説明文（description）、正規の URL（canonical）、SNS 用のカード（OGP / Twitter）、構造化データ（JSON-LD の VideoGame）を入れています。共有カードの画像は `public/assets/img/og.jpg`（1200×630）です。
+- `public/sitemap.xml` と `public/robots.txt` を置いています。
 
 ### Google Search Console に登録する
 
-1. https://search.google.com/search-console を開き、「URL プレフィックス」に `https://thithi7110.github.io/morsushida/` と入れます。
-2. 所有権の確認方法で「HTML ファイル」を選び、表示されたファイル（`google〜.html`）をダウンロードして、リポジトリの直下に置いて `main` に入れます。公開されたら「確認」を押します。
-3. 左のメニューの「サイトマップ」で `sitemap.xml` を送信します。
-4. 「URL 検査」でトップページの URL を入れ、「インデックス登録をリクエスト」を押します。検索結果に出るまで、数日から数週間かかります。
+1. https://search.google.com/search-console で「ドメイン」に `ditditdah.bid` を入れます。
+2. 所有権の確認で出てくる TXT レコードを、Cloudflare のダッシュボードの **DNS** に追加して「確認」を押します。
+3. 「サイトマップ」で `https://ditditdah.bid/sitemap.xml` を送信します。
+4. 旧URLのプロパティ（`https://thithi7110.github.io/morsushida/`）が残っていれば、「設定 → アドレス変更」で新しいドメインへの引っ越しを知らせられます。
 
 ## ファイル構成
 
@@ -99,6 +135,8 @@ assets/img/         画像素材（商品、トレー、ベルト、背景、エ
 ## 仕組みのメモ
 
 - 音は Web Audio API で鳴らしています（サイドトーンと効果音）。
+- ログインは名前＋合言葉だけです。合言葉は PBKDF2（SHA-256、10万回）でハッシュにして保存します。ログインすると180日有効のトークンを受け取り、ブラウザの localStorage に置いて `Authorization` ヘッダで送ります。サーバーにはトークンの SHA-256 だけを保存します。
+- ゲームはブラウザの中で動くので、送られた記録が本当に遊んだ結果かは確かめられません。サーバーでは値の範囲と、30秒より短い間隔の送信をはじくだけにしています。
 - アクセス数は Cloudflare Web Analytics で計測しています（Cookie は使いません）。結果は Cloudflare のダッシュボードの Web Analytics で見られます。
 - パドルは押した回数だけ符号を数えるので、設定の速さより速く打っても取りこぼしません。音は押した瞬間に鳴り、打っている速さに合わせた長さで鳴ります。次を押したときに前の音が残っていたら切って、0.03秒の無音をはさみます。押しっぱなしや両方を握ったときは、設定の速さで鳴らします。文字の区切りは、実際に押した間合いで判定します。
 - ストレートキーは押している長さで短点か長点かを判定します。「自動追従」にすると、打つ速さに合わせて判定の基準が変わります。
