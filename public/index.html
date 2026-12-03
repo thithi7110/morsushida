@@ -261,7 +261,7 @@ input[type=text]{background:var(--panel-2);border:1px solid var(--line);border-r
 .clerk{width:52px;height:52px;align-self:center}
 .keyimg{width:44px;height:44px;float:left;margin:-2px 8px 0 -4px}
 body{background-attachment:fixed;background-size:cover;background-position:center}
-body[data-screen="home"],body[data-screen="menu"],body[data-screen="free"]{background-image:linear-gradient(rgba(12,30,33,.84),rgba(12,30,33,.92)),url(assets/img/bg-title.webp)}
+body[data-screen="home"],body[data-screen="menu"],body[data-screen="free"],body[data-screen="rank"]{background-image:linear-gradient(rgba(12,30,33,.84),rgba(12,30,33,.92)),url(assets/img/bg-title.webp)}
 body[data-screen="game"]{background-image:linear-gradient(rgba(12,30,33,.72),rgba(12,30,33,.86)),url(assets/img/bg-game.webp)}
 body[data-screen="result"]{background-image:linear-gradient(rgba(12,30,33,.66),rgba(12,30,33,.82)),url(assets/img/bg-result.webp)}
 details.adv{background:rgba(21,51,58,.6);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
@@ -295,6 +295,10 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
 .home-best{font-family:var(--f-mono);color:var(--brass);font-size:13px}
 .home-sub{display:flex;gap:8px;align-items:stretch}
 .home-sub #open-settings{flex:0 0 auto}
+/* ランキング画面 */
+.rk-picks{display:grid;gap:10px;margin-bottom:14px}
+.rk-board li span{white-space:nowrap}
+.rk-more{margin-top:10px}
 .btn.free-btn{flex:1;border:2px solid var(--brass);color:var(--brass);font-weight:700;font-size:16px;line-height:1.25;padding:7px 12px;background:rgba(230,171,74,.08)}
 .btn.free-btn:hover{background:rgba(230,171,74,.18);border-color:var(--brass)}
 .btn.free-btn small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
@@ -603,10 +607,31 @@ body:not([data-screen="home"]) .about{display:none}
       <h2>みんなのランキング（この条件）</h2>
       <ol class="ranking" id="r-shared-list"></ol>
       <p class="share-note" id="r-shared-note"></p>
+      <button class="btn small rk-more" id="r-more">ランキングをもっと見る</button>
     </div>
     <div class="card">
       <h2>自分の記録（この端末・この条件）</h2>
       <ol class="ranking" id="r-ranking"></ol>
+    </div>
+  </section>
+
+  <!-- みんなのランキング -->
+  <section class="screen" id="s-rank" hidden>
+    <div class="cta settings-top">
+      <button class="btn" id="rk-back">← ホーム</button>
+    </div>
+    <div class="card">
+      <h2>みんなのランキング</h2>
+      <div class="rk-picks">
+        <div><div class="pick-label">電鍵</div>
+          <div class="seg fill" data-rk="key" style="--n:2"><button data-v="paddle">パドル</button><button data-v="straight">ストレート</button></div></div>
+        <div><div class="pick-label">お題</div>
+          <div class="seg fill" data-rk="level" style="--n:4"><button data-v="char">1文字</button><button data-v="short">単語</button><button data-v="long">長文</button><button data-v="wabun">和文</button></div></div>
+        <div><div class="pick-label">シフト</div>
+          <div class="seg fill" data-rk="course" style="--n:3"><button data-v="60">ショート</button><button data-v="90">レギュラー</button><button data-v="120">ロング</button></div></div>
+      </div>
+      <ol class="ranking rk-board" id="rk-list"></ol>
+      <p class="share-note" id="rk-note"></p>
     </div>
   </section>
 
@@ -753,6 +778,7 @@ const STATIC_EN={
  '符号表':'Code chart','欧文':'Latin','打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。':'Decodes exactly what you key. Pause a little to insert a word space.',
  '符号ツリー':'Code tree','表示':'Show','隠す':'Hide','モールス符号ツリー':'Morse code tree',
  'トンツーレジについて':'About Tontsu Regi',
+'みんなのランキング':'Leaderboard','ランキングをもっと見る':'See the full leaderboard',
  'トンツーレジは、モールス信号（CW）をゲーム感覚で練習できる無料のブラウザゲームです。スーパーのレジに流れてくる商品のお題をモールス符号で打って、どんどんレジに通していきます。インストールや登録は不要で、パソコンでもスマホでもすぐに遊べます。':'Tontsu Regi is a free browser game for practicing Morse code (CW). You work the checkout at a Japanese supermarket: key in the code shown on each item as it rides down the belt. No install or sign-up needed. Play right away on a computer or phone.',
  'こんな人におすすめ':'Who it is for',
  'アマチュア無線で CW（電信）を始めたい人':'Hams who want to get started on CW',
@@ -1020,7 +1046,7 @@ function roleOf(code){
 addEventListener('keydown',e=>{
  if(!$('#login').hidden){if(e.code==='Escape')closeLogin();return}
  if(capturing){e.preventDefault();if(e.code!=='Escape'){const arr=S[capturing];if(!arr.includes(e.code))arr.push(e.code);save()}capturing=null;renderKeys();return}
- if(e.code==='Escape'){if(!$('#chart').hidden){closeChart();return}if(screen==='game'){endGame(true);return}if(screen==='free'||screen==='result'||screen==='menu'){show('home');return}}
+ if(e.code==='Escape'){if(!$('#chart').hidden){closeChart();return}if(screen==='game'){endGame(true);return}if(screen==='free'||screen==='result'||screen==='menu'||screen==='rank'){show('home');return}}
  if(screen==='home'&&e.code==='Enter'&&!roleOf(e.code)){e.preventDefault();startGame();return}
  if(e.target.matches&&e.target.matches('input[type=text]'))return;
  if(screen==='game'&&e.code==='Enter'&&!roleOf(e.code)){e.preventDefault();listen();return}
@@ -1064,7 +1090,9 @@ function setPk(){}
 let screen='home';
 function show(n){
  screen=n;document.body.dataset.screen=n;
- ['home','menu','game','result','free'].forEach(k=>$('#s-'+k).hidden=k!==n);
+ ['home','menu','game','result','free','rank'].forEach(k=>$('#s-'+k).hidden=k!==n);
+ if(n==='rank')renderRank();
+ else if(location.hash.startsWith('#ranking')){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
  if(n!=='game'){G.running=false}
  E.buf='';renderBuf();
  if(n==='home'||n==='menu'){renderBest();renderHome()}
@@ -1073,7 +1101,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.3.0';
+const VERSION='v0.4.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1586,6 +1614,8 @@ function renderAcct(){
  el.innerHTML=acct
   ?`<span><b>${esc(acct.name)}</b>${L(' さん','')}${acctNote?L(' ・ ',' · ')+acctNote:''}</span><button class="btn small" id="acct-out">${L('ログアウト','Log out')}</button>`
   :`<span>${L('ゲストで遊んでいます（記録はこの端末だけ）','Playing as a guest (scores stay on this device)')}</span><button class="btn small" id="acct-in">${L('ログイン','Log in')}</button>`;
+ el.insertAdjacentHTML('beforeend',`<button class="btn small" id="go-rank">${L('🏆 ランキング','🏆 Leaderboard')}</button>`);
+ $('#go-rank').onclick=()=>openRank();
  if(acct)$('#acct-out').onclick=logout;else $('#acct-in').onclick=openLogin;
 }
 function openLogin(){
@@ -1603,6 +1633,7 @@ $('#login-form').onsubmit=async e=>{
   store.set('tontsu.lastName',d.name);$('#login-pass').value='';
   acctNote=d.created?L('登録しました','registered'):'';setAcct({token:d.token,name:d.name});closeLogin();
   if(screen==='result')shareResult();
+  if(screen==='rank')renderRank();
  }catch(err){$('#login-err').textContent=err.message}
  finally{btn.disabled=false}
 };
@@ -1637,9 +1668,51 @@ async function shareResult(){
  }
 }
 
+/* ---------- ランキング画面 ---------- */
+// 条件を選んで、みんなのランキングの上位50人を見る。#ranking/電鍵-お題-シフト の URL で直接開ける
+const RK={key:'paddle',level:'char',course:60};
+const rkMode=()=>`${RK.key}-${RK.level}-${RK.course}`;
+function openRank(mode){
+ const m=/^(paddle|straight)-(char|short|long|wabun)-(60|90|120)$/.exec(mode||'');
+ Object.assign(RK,m?{key:m[1],level:m[2],course:+m[3]}:{key:S.keyType,level:S.level,course:S.course});
+ show('rank');
+}
+$$('.seg[data-rk]').forEach(seg=>seg.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const k=seg.dataset.rk;RK[k]=k==='course'?+b.dataset.v:b.dataset.v;b.blur();renderRank();
+}));
+let rkSeq=0;
+async function renderRank(){
+ $$('.seg[data-rk]').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(RK[seg.dataset.rk])))));
+ try{history.replaceState(null,'','#ranking/'+rkMode())}catch(e){}
+ const seq=++rkSeq,list=$('#rk-list'),note=$('#rk-note'),row=t=>`<li style="list-style:none">${t}</li>`;
+ note.textContent='';
+ if(!ONLINE){list.innerHTML=row(L('サーバーにつながっていないので表示できません',"Can't show it without the server"));return}
+ list.innerHTML=row(L('読み込み中…','Loading…'));
+ let d;
+ try{d=await api('ranking?limit=50&mode='+rkMode())}catch(err){if(seq===rkSeq)list.innerHTML=row(esc(err.message));return}
+ if(seq!==rkSeq||screen!=='rank')return;
+ const mine=acct&&d.me?d.me.name:null,day=t=>new Date(t).toLocaleDateString(L('ja-JP','en-US'));
+ list.innerHTML=d.top.length
+  ?d.top.map(e=>`<li class="${e.name===mine?'me':''}"><b class="who">${esc(e.name)}</b>${yen(e.yen)}<span>${e.wpm} WPM${L(' ・ ',' · ')}${day(e.at)}</span></li>`).join('')
+  :row(L('まだ記録がありません','No scores yet'));
+ const count=d.players?L(`${d.players}人が参加`,`${d.players} players`):'';
+ if(acct){
+  note.innerHTML=`<span>${count}</span>`+(d.me?`<span>${L(`${esc(acct.name)} さんは <b>${d.me.rank}位</b>・ 自己ベスト ${yen(d.me.yen)}`,`${esc(acct.name)}: <b>#${d.me.rank}</b> · Best ${yen(d.me.yen)}`)}</span>`:`<span>${L('この条件の記録はまだありません','No score of yours here yet')}</span>`);
+ }else{
+  note.innerHTML=`<span>${count}</span><span>${L('ログインして遊ぶと、ここに載ります','Log in and play to get on the board')}</span><button class="btn small" id="rk-login">${L('ログイン','Log in')}</button>`;
+  $('#rk-login').onclick=openLogin;
+ }
+}
+$('#rk-back').onclick=()=>show('home');
+$('#r-more').onclick=()=>openRank(G.shareEntry&&G.shareEntry.mode);
+
 /* ---------- 起動 ---------- */
+const startHash=location.hash; // show('home') が #ranking を消す前に覚えておく
 bindSegs();S.preset=presetMatch();applySettings();show('home');requestAnimationFrame(drawTapes);
 renderAcct();
+if(startHash.startsWith('#ranking'))openRank(startHash.split('/')[1]);
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#ranking')&&screen!=='game')openRank(location.hash.split('/')[1])});
 if(ONLINE&&acct)api('me').then(d=>{if(d.name!==acct.name)setAcct({...acct,name:d.name})}).catch(()=>{});
 })();
 </script>

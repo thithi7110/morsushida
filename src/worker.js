@@ -107,13 +107,13 @@ async function logout(req, env) {
   return json({ ok: true });
 }
 
-// 各プレイヤーの自己ベストで並べた上位10人と、自分の順位
-async function ranking(env, mode, user) {
+// 各プレイヤーの自己ベストで並べた上位 limit 人（既定10、最大100）と、自分の順位
+async function ranking(env, mode, user, limit = 10) {
   const top = await env.DB.prepare(
     `SELECT u.name AS name, MAX(s.yen) AS yen, s.wpm AS wpm, s.created_at AS at
        FROM scores s JOIN users u ON u.id = s.user_id
-      WHERE s.mode = ? GROUP BY s.user_id ORDER BY yen DESC, at ASC LIMIT 10`,
-  ).bind(mode).all();
+      WHERE s.mode = ? GROUP BY s.user_id ORDER BY yen DESC, at ASC LIMIT ?`,
+  ).bind(mode, limit).all();
   const players = await env.DB.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM scores WHERE mode = ?').bind(mode).first('n');
   let me = null;
   if (user) {
@@ -157,9 +157,11 @@ async function api(req, env, path) {
   }
   if (path === '/api/scores' && method === 'POST') return postScore(req, env);
   if (path === '/api/ranking' && method === 'GET') {
-    const mode = new URL(req.url).searchParams.get('mode') || '';
+    const params = new URL(req.url).searchParams;
+    const mode = params.get('mode') || '';
+    const limit = Math.min(100, Math.max(1, parseInt(params.get('limit'), 10) || 10));
     if (!MODE_RE.test(mode)) return fail(400, 'invalid', '条件が正しくありません');
-    return json(await ranking(env, mode, await currentUser(req, env)));
+    return json(await ranking(env, mode, await currentUser(req, env), limit));
   }
   return fail(404, 'not_found', 'ありません');
 }
