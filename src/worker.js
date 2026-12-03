@@ -33,7 +33,8 @@ const json = (data, status = 200) =>
     status,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   });
-const fail = (status, error) => json({ error }, status);
+// code は画面側で英語などに訳すため。error は日本語の説明
+const fail = (status, code, error) => json({ code, error }, status);
 
 async function body(req) {
   try {
@@ -63,8 +64,8 @@ async function login(req, env) {
   const b = await body(req);
   const name = cleanName(b.name);
   const pass = typeof b.pass === 'string' ? b.pass : '';
-  if (!name) return fail(400, '名前は1〜16文字で入れてください');
-  if (pass.length < 4 || pass.length > 64) return fail(400, '合言葉は4〜64文字で入れてください');
+  if (!name) return fail(400, 'name', '名前は1〜16文字で入れてください');
+  if (pass.length < 4 || pass.length > 64) return fail(400, 'pass', '合言葉は4〜64文字で入れてください');
 
   const now = Date.now();
   const nameKey = name.toLowerCase();
@@ -76,17 +77,17 @@ async function login(req, env) {
     const res = await env.DB.prepare(
       'INSERT INTO users (name, name_key, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name_key) DO NOTHING',
     ).bind(name, nameKey, await hashPass(pass, salt), salt, now).run();
-    if (!res.meta.changes) return fail(409, 'その名前はいま登録されたところです。もう一度ためしてください');
+    if (!res.meta.changes) return fail(409, 'race', 'その名前はいま登録されたところです。もう一度ためしてください');
     user = { id: res.meta.last_row_id, name };
     created = true;
   } else {
-    if (user.locked_until > now) return fail(429, '合言葉のまちがいが続いたので、10分ほど待ってからためしてください');
+    if (user.locked_until > now) return fail(429, 'locked', '合言葉のまちがいが続いたので、10分ほど待ってからためしてください');
     if (!sameHex(await hashPass(pass, user.salt), user.pass_hash)) {
       const fails = user.fails + 1;
       const locked = fails >= MAX_FAILS;
       await env.DB.prepare('UPDATE users SET fails = ?, locked_until = ? WHERE id = ?')
         .bind(locked ? 0 : fails, locked ? now + LOCK_MS : 0, user.id).run();
-      return fail(401, 'この名前はもう使われています。合言葉がちがうか、別の名前にしてください');
+      return fail(401, 'taken', 'この名前はもう使われています。合言葉がちがうか、別の名前にしてください');
     }
     if (user.fails) await env.DB.prepare('UPDATE users SET fails = 0 WHERE id = ?').bind(user.id).run();
   }
@@ -129,18 +130,18 @@ async function ranking(env, mode, user) {
 
 async function postScore(req, env) {
   const user = await currentUser(req, env);
-  if (!user) return fail(401, 'ログインが切れました。もう一度ログインしてください');
+  if (!user) return fail(401, 'expired', 'ログインが切れました。もう一度ログインしてください');
   const b = await body(req);
   const mode = String(b.mode || '');
   const yen = Number(b.yen), wpm = Number(b.wpm), items = Number(b.items);
-  if (!MODE_RE.test(mode)) return fail(400, '条件が正しくありません');
-  if (!Number.isInteger(yen) || yen < 0 || yen > 1000000) return fail(400, '売上が正しくありません');
-  if (!Number.isFinite(wpm) || wpm < 0 || wpm > 100) return fail(400, '速さが正しくありません');
-  if (!Number.isInteger(items) || items < 0 || items > 1000) return fail(400, '個数が正しくありません');
+  if (!MODE_RE.test(mode)) return fail(400, 'invalid', '条件が正しくありません');
+  if (!Number.isInteger(yen) || yen < 0 || yen > 1000000) return fail(400, 'invalid', '売上が正しくありません');
+  if (!Number.isFinite(wpm) || wpm < 0 || wpm > 100) return fail(400, 'invalid', '速さが正しくありません');
+  if (!Number.isInteger(items) || items < 0 || items > 1000) return fail(400, 'invalid', '個数が正しくありません');
 
   const now = Date.now();
   const last = await env.DB.prepare('SELECT MAX(created_at) AS t FROM scores WHERE user_id = ?').bind(user.id).first('t');
-  if (last && now - last < SCORE_INTERVAL_MS) return fail(429, '記録の送信が早すぎます');
+  if (last && now - last < SCORE_INTERVAL_MS) return fail(429, 'too_fast', '記録の送信が早すぎます');
   await env.DB.prepare('INSERT INTO scores (user_id, mode, yen, wpm, items, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(user.id, mode, yen, Math.round(wpm * 10) / 10, items, now).run();
   return json(await ranking(env, mode, user));
@@ -152,15 +153,15 @@ async function api(req, env, path) {
   if (path === '/api/logout' && method === 'POST') return logout(req, env);
   if (path === '/api/me' && method === 'GET') {
     const user = await currentUser(req, env);
-    return user ? json({ name: user.name }) : fail(401, 'ログインしていません');
+    return user ? json({ name: user.name }) : fail(401, 'not_logged_in', 'ログインしていません');
   }
   if (path === '/api/scores' && method === 'POST') return postScore(req, env);
   if (path === '/api/ranking' && method === 'GET') {
     const mode = new URL(req.url).searchParams.get('mode') || '';
-    if (!MODE_RE.test(mode)) return fail(400, '条件が正しくありません');
+    if (!MODE_RE.test(mode)) return fail(400, 'invalid', '条件が正しくありません');
     return json(await ranking(env, mode, await currentUser(req, env)));
   }
-  return fail(404, 'ありません');
+  return fail(404, 'not_found', 'ありません');
 }
 
 export default {
@@ -171,7 +172,7 @@ export default {
         return await api(req, env, url.pathname);
       } catch (e) {
         console.error(e);
-        return fail(500, 'サーバーでエラーが起きました');
+        return fail(500, 'server', 'サーバーでエラーが起きました');
       }
     }
     return env.ASSETS.fetch(req);

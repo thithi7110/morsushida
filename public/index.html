@@ -389,6 +389,8 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
   #s-game .count{font-size:64px}
 }
 .ver{font-family:var(--f-mono);font-size:12px;color:var(--muted);align-self:center}
+.lang-btn{align-self:center}
+@media (max-width:560px){.lang-btn{margin-left:auto}}
 .stat.pen b{animation:pen .6s ease-out}
 @keyframes pen{0%{color:var(--bad);transform:scale(1.15)}100%{transform:none}}
 .lastcount{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;pointer-events:none;
@@ -418,6 +420,7 @@ body:not([data-screen="home"]) .about{display:none}
     <img class="clerk" src="assets/img/clerk.webp" alt="" width="52" height="52"><h1 class="logo">トンツーレジ</h1><span class="ver" id="ver"></span>
     <span class="logo-sub">モールスでレジ打ち</span>
     <span class="logo-code" aria-hidden="true">−− −−− ・−・ ・・・ ・</span>
+    <button type="button" class="btn small lang-btn" id="lang-btn">English</button>
   </header>
 
   <!-- ホーム -->
@@ -708,6 +711,82 @@ const zs=s=>String(s).replace(/0/g,'Ø');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ez=s=>esc(zs(s));
 
+/* ---------- 言語（日本語／英語） ---------- */
+// ?lang=en / ?lang=ja が最優先。次に前回選んだ言語。どちらもなければブラウザの言語（日本語以外は英語）。
+const LANG=(()=>{
+ const q=new URLSearchParams(location.search).get('lang');
+ if(q==='en'||q==='ja'){store.set('tontsu.lang',q);return q}
+ const s=store.get('tontsu.lang',null);if(s==='en'||s==='ja')return s;
+ return /^ja\b/i.test(navigator.language||'ja')?'ja':'en';
+})();
+const EN=LANG==='en';
+const L=(ja,en)=>EN?en:ja;
+// HTML に直接書いた日本語（テキストと aria-label / alt）を英語に置き換える。キーは前後の空白を除いた日本語そのまま
+const STATIC_EN={
+ 'モールスでレジ打ち':'Morse code checkout',
+ 'レベル':'Level','（いまは詳細設定で調整したカスタム）':' (custom, from Advanced settings)',
+ 'はじめて':'Beginner','ゆっくり':'Slow','ヒントあり':'Hints on','なれてきた':'Intermediate','ふつう':'Normal','ミスでヒント':'Hints on miss','上級':'Expert','はやい':'Fast','ヒントなし':'No hints',
+ 'お題':'Prompts','1文字':'Letters','単語':'Words','長文':'Calls','和文':'Wabun',
+ 'シフト':'Shift','コース':'Shift','ショート':'Short','レギュラー':'Regular','ロング':'Long','60秒':'60 s','90秒':'90 s','120秒':'120 s',
+ 'はじめる':'Start','⚙ 設定':'⚙ Settings','自由練習':'Free practice','ツリーを見ながら自由に打つ':'Key freely with the code tree',
+ '流れてくる商品を、モールス信号でどんどんレジに通そう。時間内にいくら売り上げられるかな？':'Ring up the items on the belt in Morse code. How much can you sell before time runs out?',
+ '← ホーム':'← Home','この設定ではじめる':'Start with these settings','電鍵':'Key',
+ 'パドル':'Paddle','2接点・エレキー（ヤンビック）':'Dual-lever keyer (iambic)','ストレート':'Straight','縦振り電鍵・押す長さで判定':'Straight key, judged by how long you press',
+ 'レベル・お題・コースはホーム画面で選びます。':'Level, prompts and shift are chosen on the home screen.',
+ '詳細設定（速さ・区切り・音・キー割り当て）':'Advanced settings (speed, spacing, sound, keys)',
+ '速さや判定を変えると、レベルは「カスタム」になります。':'Changing speed or judging switches the level to "custom".',
+ '判定とヒント':'Judging & hints','ベルトの速さ':'Belt speed','はじめはこちら':'Start here','速い':'Fast',
+ '符号ヒント':'Code hints','常に表示':'Always','ミスしたら':'After a miss','表示しない':'Never',
+ 'ゆっくり打ったときの扱い':'When you key slowly','待ってくれる':'Wait for me','文字の途中で止まってもミスにしない':'Pausing mid-letter is not a miss','きびしく':'Strict','間があいたらその時点で判定':'Judge as soon as you pause',
+ '速度と音':'Speed & sound','速度':'Speed','文字の区切り':'Letter gap',
+ '文字がくっついて誤判定されるときは短く、ゆっくり打つと分かれてしまうときは長くします。':'Shorten it if letters run together; lengthen it if slow keying splits a letter apart.',
+ 'サイドトーン':'Sidetone','音量':'Volume','効果音':'Sound effects','鳴らす':'On','鳴らさない':'Off',
+ 'キー割り当て':'Key mapping','エレキー':'Keyer','ヤンビック B':'Iambic B','メモリあり':'With memory','ヤンビック A':'Iambic A','メモリなし':'No memory',
+ '標準（左＝短点）':'Normal (left = dit)','リバース（左＝長点）':'Reverse (left = dah)',
+ '速度判定':'Speed tracking','自動追従':'Adaptive','打つ速さに合わせる':'Follows your speed','固定':'Fixed','設定WPMで判定':'Uses the set WPM','キー':'Keys',
+ 'USB 接続のパドル・電鍵アダプタは多くがキーボードとして動きます。送ってくるキーを「追加」で登録してください。スマホは画面の電鍵ボタンで打てます。':'Most USB paddle and key adapters act as a keyboard. Register the key they send with "Add". On a phone, use the on-screen key buttons.',
+ '試し打ち':'Try it','消す':'Clear',
+ '残り時間':'Time','売上':'Sales','ノーミス連続':'Streak','通した商品':'Items','流れた':'MISSED','品出し':'IN','受信':'RX',
+ 'お題を聞く（Enter）':'Listen (Enter)','やめる（Esc）':'Quit (Esc)',
+ 'もう一度':'Play again','ホームへ':'Home','結果':'Result','称号':'Title','お買い上げありがとうございました':'Thank you for shopping with us',
+ 'みんなのランキング（この条件）':'Leaderboard (these settings)','自分の記録（この端末・この条件）':'My records (this device, these settings)',
+ '符号表':'Code chart','欧文':'Latin','打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。':'Decodes exactly what you key. Pause a little to insert a word space.',
+ '符号ツリー':'Code tree','表示':'Show','隠す':'Hide','モールス符号ツリー':'Morse code tree',
+ 'トンツーレジについて':'About Tontsu Regi',
+ 'トンツーレジは、モールス信号（CW）をゲーム感覚で練習できる無料のブラウザゲームです。スーパーのレジに流れてくる商品のお題をモールス符号で打って、どんどんレジに通していきます。インストールや登録は不要で、パソコンでもスマホでもすぐに遊べます。':'Tontsu Regi is a free browser game for practicing Morse code (CW). You work the checkout at a Japanese supermarket: key in the code shown on each item as it rides down the belt. No install or sign-up needed. Play right away on a computer or phone.',
+ 'こんな人におすすめ':'Who it is for',
+ 'アマチュア無線で CW（電信）を始めたい人':'Hams who want to get started on CW',
+ 'モールス符号を覚えたいけれど、単調な練習が続かない人':'Anyone learning Morse who finds drills boring',
+ 'パドル（エレキー）やストレートキー（縦振り電鍵）の打ち方を身につけたい人':'Anyone building skill on a paddle (keyer) or a straight key',
+ '和文モールスも練習したい人':'Anyone curious about Wabun, the Japanese Morse code',
+ 'できること':'Features',
+ '欧文（A〜Z・数字・記号）と和文のモールス符号に対応':'Latin Morse (A–Z, digits, punctuation) and Wabun (Japanese) Morse',
+ 'パドル（ヤンビック A／B）とストレートキーの両方で練習できます。USB 接続の電鍵アダプタも使えます':'Paddle (iambic A/B) and straight key. USB key adapters work too',
+ 'お題は 1文字・単語・長文・和文から選べます':'Prompts: single letters, words, callsigns and Wabun',
+ '速度（5〜40 WPM）やサイドトーンの高さ、音量を調整できます':'Adjustable speed (5–40 WPM), sidetone pitch and volume',
+ 'お題の下に符号のヒントが出るので、符号をまだ覚えていなくても始められます':'Code hints under each prompt, so you can start before you know the code',
+ '自由練習では、符号ツリーを見ながら好きな文字を打てます':'Free practice mode with an interactive code tree',
+ '遊び方':'How to play',
+ 'レベル、お題、シフト（60秒・90秒・120秒）を選んで「はじめる」を押します。':'Pick a level, prompts and a shift (60, 90 or 120 seconds), then press Start.',
+ 'いちばん前の商品の札に書かれたお題を、モールス符号で打ちます。':'Key the prompt on the tag of the front item in Morse code.',
+ '打ち終わると商品がレジを通り、値段が売上に入ります。ノーミスで続けると倍率が上がります。':'Each item you finish is rung up and its price is added to your sales. Keep a no-miss streak to raise the multiplier.',
+ '時間切れで終了です。売上がレシートで出ます。':'When time runs out, you get a receipt with your sales.',
+ 'ログイン':'Log in',
+ '名前と合言葉を入れるだけです。はじめての名前なら、そのまま登録されます。ログインすると、記録がみんなのランキングに載ります。':'Just enter a name and a passphrase. A new name is registered on the spot. Once you are logged in, your scores go on the leaderboard.',
+ '名前（1〜16文字・ランキングに出ます）':'Name (1–16 characters, shown on the leaderboard)','合言葉（4文字以上）':'Passphrase (4+ characters)',
+ '合言葉は忘れると戻せません。控えておいてください。':'A forgotten passphrase cannot be recovered. Keep a note of it.','やめる':'Cancel',
+ '（クリックで音が鳴ります）':'(click to hear)','閉じる':'Close'
+};
+if(EN){
+ document.documentElement.lang='en';
+ document.title='Tontsu Regi | Practice Morse code (CW) at a supermarket checkout';
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ for(let n;n=w.nextNode();){const k=n.nodeValue.trim();if(k&&STATIC_EN[k])n.nodeValue=n.nodeValue.replace(k,STATIC_EN[k])}
+ $$('[aria-label]').forEach(e=>{const v=STATIC_EN[e.getAttribute('aria-label')];if(v)e.setAttribute('aria-label',v)});
+}
+$('#lang-btn').textContent=EN?'日本語':'English';
+$('#lang-btn').onclick=()=>{store.set('tontsu.lang',EN?'ja':'en');location.href=location.pathname};
+
 /* ---------- 符号 ---------- */
 const INTL={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',
 '1':'.----','2':'..---','3':'...--','4':'....-','5':'.....','6':'-....','7':'--...','8':'---..','9':'----.','0':'-----',
@@ -818,8 +897,8 @@ function finishChar(){
   const u=active().units[active().idx];
   if(code.length<u.code.length&&u.code.startsWith(code)){ // 文字の途中で止まっただけ：ミスにせず続きを待つ
    E.buf=code;E.pend=pend;E.cI1=cI1;renderBuf();
-   $('#g-msg').innerHTML='<span>続けて打ってください</span>';
-   clearTimeout(E.pt);E.pt=setTimeout(()=>{if(E.buf===code&&screen==='game'){E.buf='';renderBuf();$('#g-msg').textContent='止まっていたので、この文字を最初から打ち直してください'}},4000);
+   $('#g-msg').innerHTML='<span>'+L('続けて打ってください','Keep going')+'</span>';
+   clearTimeout(E.pt);E.pt=setTimeout(()=>{if(E.buf===code&&screen==='game'){E.buf='';renderBuf();$('#g-msg').textContent=L('止まっていたので、この文字を最初から打ち直してください','You paused, so key this letter again from the start')}},4000);
    return;
   }
  }
@@ -963,8 +1042,8 @@ function keyHint(r){const k=keysFor(r);return k.length?'<span class="kh">'+k.map
 function buildPads(){
  $$('.padkeys').forEach(box=>{
   box.innerHTML=S.keyType==='paddle'
-   ?'<button class="pk" data-r="."><span class="code" style="vertical-align:middle"><i class="d" style="width:12px;height:12px;border-radius:6px"></i></span><small>短点</small>'+keyHint('.')+'</button><button class="pk" data-r="-"><span class="code"><i class="h" style="width:38px;height:12px;border-radius:6px"></i></span><small>長点</small>'+keyHint('-')+'</button>'
-   :'<button class="pk straight" data-r="s">電鍵<small>押している長さで短点・長点</small>'+keyHint('s')+'</button>';
+   ?'<button class="pk" data-r="."><span class="code" style="vertical-align:middle"><i class="d" style="width:12px;height:12px;border-radius:6px"></i></span><small>'+L('短点','Dit')+'</small>'+keyHint('.')+'</button><button class="pk" data-r="-"><span class="code"><i class="h" style="width:38px;height:12px;border-radius:6px"></i></span><small>'+L('長点','Dah')+'</small>'+keyHint('-')+'</button>'
+   :'<button class="pk straight" data-r="s">'+L('電鍵','Key')+'<small>'+L('押している長さで短点・長点','Hold length decides dit or dah')+'</small>'+keyHint('s')+'</button>';
   box.querySelectorAll('.pk').forEach(b=>{
    const r=b.dataset.r;
    b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}input(r,true)});
@@ -994,7 +1073,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.2.0';
+const VERSION='v0.3.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1019,7 +1098,7 @@ function applySettings(){
  $('#opt-paddle').hidden=S.keyType!=='paddle';$('#opt-straight').hidden=S.keyType!=='straight';
  for(const id of ['wpm','gap','freq','vol'])$('#'+id).value=S[id];
  $('#wpm-o').textContent=S.wpm+' WPM';$('#gap-o').textContent='×'+(+S.gap).toFixed(1);$('#freq-o').textContent=S.freq+' Hz';$('#vol-o').textContent=Math.round(S.vol*100)+'%';
- $('#wpm-note').textContent=`短点 ${Math.round(U())} ms ・ 長点 ${Math.round(U()*3)} ms（PARIS 基準で1分に${S.wpm}語）`+(S.keyType==='straight'&&S.adaptive?'。自動追従では、この速さから打ち始めて合わせていきます。':'');
+ $('#wpm-note').textContent=L(`短点 ${Math.round(U())} ms ・ 長点 ${Math.round(U()*3)} ms（PARIS 基準で1分に${S.wpm}語）`,`Dit ${Math.round(U())} ms · Dah ${Math.round(U()*3)} ms (${S.wpm} words per minute, PARIS)`)+(S.keyType==='straight'&&S.adaptive?L('。自動追従では、この速さから打ち始めて合わせていきます。','. Adaptive mode starts at this speed and follows yours.'):'');
  if(osc)osc.frequency.value=S.freq;
  renderKeys();renderBest();renderChart();renderHome();
  if(screen==='free')renderFree();
@@ -1027,12 +1106,12 @@ function applySettings(){
 for(const id of ['wpm','gap','freq','vol']){
  $('#'+id).addEventListener('input',e=>{S[id]=+e.target.value;S.preset=presetMatch();if(id==='wpm'){E.dotEst=U();resetPaddleEst()}save();applySettings()});
 }
-const KEYNAME={Space:'Space',ControlLeft:'左Ctrl',ControlRight:'右Ctrl',ArrowLeft:'←',ArrowRight:'→',BracketLeft:'[',BracketRight:']',ShiftLeft:'左Shift',ShiftRight:'右Shift',AltLeft:'左Alt',AltRight:'右Alt',Period:'.',Slash:'/',Comma:','};
+const KEYNAME={Space:'Space',ControlLeft:L('左Ctrl','L-Ctrl'),ControlRight:L('右Ctrl','R-Ctrl'),ArrowLeft:'←',ArrowRight:'→',BracketLeft:'[',BracketRight:']',ShiftLeft:L('左Shift','L-Shift'),ShiftRight:L('右Shift','R-Shift'),AltLeft:L('左Alt','L-Alt'),AltRight:L('右Alt','R-Alt'),Period:'.',Slash:'/',Comma:','};
 const kn=c=>KEYNAME[c]||c.replace(/^Key|^Digit/,'');
 function renderKeys(){
- const rows=S.keyType==='paddle'?[['dotKeys','短点（左パドル）'],['dashKeys','長点（右パドル）']]:[['straightKeys','電鍵']];
+ const rows=S.keyType==='paddle'?[['dotKeys',L('短点（左パドル）','Dit (left paddle)')],['dashKeys',L('長点（右パドル）','Dah (right paddle)')]]:[['straightKeys',L('電鍵','Key')]];
  $('#keylist').innerHTML=rows.map(([k,l])=>`<div><span style="min-width:118px;color:var(--muted)">${l}</span>${S[k].map(c=>`<kbd>${esc(kn(c))}</kbd>`).join('')}
-  <button class="btn small" data-add="${k}">${capturing===k?'キーを押してください…':'追加'}</button><button class="btn small" data-reset="${k}">初期値</button></div>`).join('');
+  <button class="btn small" data-add="${k}">${capturing===k?L('キーを押してください…','Press a key…'):L('追加','Add')}</button><button class="btn small" data-reset="${k}">${L('初期値','Default')}</button></div>`).join('');
  buildPads(); // キーの割り当てが変わったら、ボタンに出しているキーも描き直す
 }
 $('#keylist').addEventListener('click',e=>{
@@ -1055,7 +1134,7 @@ function okCount(code){ // [緑にする数, 全体を赤にするか]
  return [k,k<E.buf.length];
 }
 function updateEst(){
- const t=S.keyType==='straight'&&S.adaptive?`いまの速さ 約${Math.round(1200/E.dotEst)} WPM`:'';
+ const t=S.keyType==='straight'&&S.adaptive?L(`いまの速さ 約${Math.round(1200/E.dotEst)} WPM`,`Your speed: about ${Math.round(1200/E.dotEst)} WPM`):'';
  $('#f-est').textContent=t?'　'+t:'';
  if(screen==='game')$('#g-info').textContent=infoLine()+(t?' ・ '+t:'');
 }
@@ -1080,16 +1159,17 @@ const NETA={
 };
 const netaFor=fee=>Object.keys(NETA).reduce((a,k)=>Math.abs(Math.log(NETA[k].price/fee))<Math.abs(Math.log(NETA[a].price/fee))?k:a);
 const PLATES=[[90,'white'],[150,'yellow'],[260,'red'],[99999,'black-gold']];
+if(EN)Object.entries({candy:'Candy',moyashi:'Bean sprouts',banana:'Bananas',milk:'Milk',bread:'Bread',eggs:'Eggs',karaage:'Fried chicken',bento:'Bento',melon:'Melon'}).forEach(([k,v])=>{if(NETA[k])NETA[k].name=v});
 const dishHTML=(kind,plate)=>`<img class="plate" src="assets/img/tray-${plate[1]}.webp" alt=""><img class="neta" src="assets/img/item-${NETA[kind].img}.webp" alt="${NETA[kind].name}">`;
 function fx(name,rect,cls){
  const f=document.createElement('img');f.src=`assets/img/fx-${name}.webp`;f.alt='';f.className='fx '+(cls||'');
  f.style.left=(rect.left+rect.width/2-60)+'px';f.style.top=(rect.top+rect.height/2-60)+'px';
  document.body.appendChild(f);setTimeout(()=>f.remove(),900);
 }
-const LEVELNAME={char:'1文字',short:'短い単語',long:'長文・コール',wabun:'和文'};
-const COURSES={60:{name:'ショート'},90:{name:'レギュラー'},120:{name:'ロング'}};
+const LEVELNAME=EN?{char:'Letters',short:'Words',long:'Calls & phrases',wabun:'Wabun'}:{char:'1文字',short:'短い単語',long:'長文・コール',wabun:'和文'};
+const COURSES={60:{name:L('ショート','Short')},90:{name:L('レギュラー','Regular')},120:{name:L('ロング','Long')}};
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
-function infoLine(){return `${COURSES[G.course].name}シフト ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
+function infoLine(){return EN?`${COURSES[G.course].name} shift · ${S.keyType==='paddle'?'Paddle (iambic '+S.iambic+')':'Straight key'} · ${LEVELNAME[G.level]} · ${S.wpm} WPM`:`${COURSES[G.course].name}シフト ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
 
 /* 効果音（サイドトーンとは別に、控えめな音量で） */
 function sfx(notes,type='sine',vol=1){
@@ -1216,7 +1296,7 @@ function gameChar(ch,code){
   w.bad=true; // 次に打つまで答え全体を赤にする
   if(G.streak){G.streak=0;hud()}
   G.missMap[u.ch]=(G.missMap[u.ch]||0)+1;SFX.miss();fx('miss',$('#g-word').getBoundingClientRect());
-  $('#g-msg').innerHTML=`<span class="bad">「${ez(ch||'?')}」${codeHTML(code)} と受信${pen>0?`（−${pen}秒）`:''}</span>　正しくは ${S.hint==='none'?'「'+ez(u.ch)+'」':codeHTML(u.code)}`;
+  $('#g-msg').innerHTML=EN?`<span class="bad">Got "${ez(ch||'?')}" ${codeHTML(code)}${pen>0?` (−${pen} s)`:''}</span>　Expected ${S.hint==='none'?'"'+ez(u.ch)+'"':codeHTML(u.code)}`:`<span class="bad">「${ez(ch||'?')}」${codeHTML(code)} と受信${pen>0?`（−${pen}秒）`:''}</span>　正しくは ${S.hint==='none'?'「'+ez(u.ch)+'」':codeHTML(u.code)}`;
   const el=$('#g-word');el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');
   renderWord();
  }
@@ -1231,7 +1311,7 @@ function laneUp(){
  if(G.done%5!==0||G.lv>=10)return;
  G.lv++;G.travel=Math.max(G.travel0*.35,G.travel*.88);G.nextSpawn=Math.min(G.nextSpawn,performance.now()+G.travel/3);
  const lv=$('#g-lv');lv.textContent='Lv'+G.lv;lv.classList.remove('up');void lv.offsetWidth;lv.classList.add('up');
- banner(`ベルト加速！ Lv${G.lv}`,()=>SFX.speed());
+ banner(L(`ベルト加速！ Lv${G.lv}`,`Belt speeds up! Lv${G.lv}`),()=>SFX.speed());
 }
 function completeSlip(w){
  w.state='done';G.done++;
@@ -1240,7 +1320,7 @@ function completeSlip(w){
  G.sales+=earned;if(w.urgent)G.urgentDone++;
  if(perfect){
   G.perfect++;G.streak++;G.maxStreak=Math.max(G.maxStreak,G.streak);addBonus(1);
-  if(G.streak%5===0){const add=addBonus(2);banner(`${G.streak}連続ノーミス！`+(add>0?' 延長':''),()=>{fx('combo',$('#g-banner').getBoundingClientRect(),'big');SFX.combo()});
+  if(G.streak%5===0){const add=addBonus(2);banner(L(`${G.streak}連続ノーミス！`,`${G.streak} in a row!`)+(add>0?L(' 延長',' +time'):''),()=>{fx('combo',$('#g-banner').getBoundingClientRect(),'big');SFX.combo()});
    const d=$('.desk');d.classList.remove('flash');void d.offsetWidth;d.classList.add('flash')}
   else (w.urgent?SFX.urgent:SFX.coin)();
  }else{G.streak=0;SFX.coin()}
@@ -1256,7 +1336,7 @@ function loseSlip(w){
  w.state='lost';G.lost++;
  if(w.units[w.idx])G.missMap[w.units[w.idx].ch]=(G.missMap[w.units[w.idx].ch]||0)+1;
  G.streak=0;hud();SFX.lost();
- $('#g-msg').innerHTML=`<span class="bad">「${ez(w.text)}」が流れていきました</span>`;
+ $('#g-msg').innerHTML=`<span class="bad">${L(`「${ez(w.text)}」が流れていきました`,`"${ez(w.text)}" slipped past`)}</span>`;
  w.el.classList.remove('active','late');w.el.classList.add('lost');setTimeout(()=>w.el.remove(),700);
  E.buf='';renderBuf();
  if(!G.slips.some(s=>s.state==='belt')){spawn(0);G.nextSpawn=performance.now()+G.travel/3}
@@ -1306,7 +1386,7 @@ function lastCount(left){
  if(!n)return;
  el.textContent=n;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');SFX.last(n);
 }
-const RANKS=[[0,'見習いレジ係'],[10,'新人レジ係'],[20,'一人前のレジ係'],[35,'ベテランレジ係'],[50,'レジ主任'],[70,'伝説のレジ打ち']];
+const RANKS=EN?[[0,'Cashier in training'],[10,'Rookie cashier'],[20,'Cashier'],[35,'Veteran cashier'],[50,'Head cashier'],[70,'Legendary cashier']]:[[0,'見習いレジ係'],[10,'新人レジ係'],[20,'一人前のレジ係'],[35,'ベテランレジ係'],[50,'レジ主任'],[70,'伝説のレジ打ち']];
 const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
 function endGame(aborted){
  G.running=false;clearInterval(G.cd);resetBanner();releaseAll();stopPlay();
@@ -1321,15 +1401,15 @@ function endGame(aborted){
  const prevBest=list[0]?list[0].yen:0;
  list.push(entry);list.sort((a,b)=>b.yen-a.yen);all[rankKey()]=list.slice(0,10);store.set('morseuchi.rank',all);
  const pos=all[rankKey()].indexOf(entry);
- $('#r-title').textContent='結果 ・ '+infoLine();
+ $('#r-title').textContent=L('結果 ・ ','Result · ')+infoLine();
  $('#r-score').textContent=yen(G.sales);$('#r-rank').textContent=rank;
- $('#r-items').textContent=`${G.done} 個`;
- $('#r-new').textContent=G.sales>prevBest&&G.sales>0?(prevBest?`自己ベスト更新（前回 ${yen(prevBest)}）`:'はじめての記録'):(pos>=0?`この条件で ${pos+1} 位`:'');
- const st=[['メロン',`${G.urgentDone} 個`],['ノーミス',`${G.perfect} 個（+${G.bonus}秒）`],['到達スピード',`Lv${G.lv}`],['流れた商品',G.lost+' 個'],['最大連続',G.maxStreak+' 個'],['正しく打った文字',G.correct+' 字'],['ミス',G.miss+' 回'+(G.penalty?`（−${G.penalty}秒）`:'')],['正確さ',total?Math.round(G.correct/total*100)+'%':'—'],['速さ',`${Math.round(cpm)} 字/分（約${(cpm/5).toFixed(1)} WPM）`]];
+ $('#r-items').textContent=L(`${G.done} 個`,`${G.done}`);
+ $('#r-new').textContent=G.sales>prevBest&&G.sales>0?(prevBest?L(`自己ベスト更新（前回 ${yen(prevBest)}）`,`New personal best (was ${yen(prevBest)})`):L('はじめての記録','First record')):(pos>=0?L(`この条件で ${pos+1} 位`,`#${pos+1} for these settings`):'');
+ const st=EN?[['Melons',`${G.urgentDone}`],['No-miss items',`${G.perfect} (+${G.bonus} s)`],['Top speed',`Lv${G.lv}`],['Missed items',`${G.lost}`],['Best streak',`${G.maxStreak}`],['Correct letters',`${G.correct}`],['Mistakes',G.miss+(G.penalty?` (−${G.penalty} s)`:'')],['Accuracy',total?Math.round(G.correct/total*100)+'%':'—'],['Speed',`${Math.round(cpm)} letters/min (about ${(cpm/5).toFixed(1)} WPM)`]]:[['メロン',`${G.urgentDone} 個`],['ノーミス',`${G.perfect} 個（+${G.bonus}秒）`],['到達スピード',`Lv${G.lv}`],['流れた商品',G.lost+' 個'],['最大連続',G.maxStreak+' 個'],['正しく打った文字',G.correct+' 字'],['ミス',G.miss+' 回'+(G.penalty?`（−${G.penalty}秒）`:'')],['正確さ',total?Math.round(G.correct/total*100)+'%':'—'],['速さ',`${Math.round(cpm)} 字/分（約${(cpm/5).toFixed(1)} WPM）`]];
  $('#r-stats').innerHTML=st.map(([a,b])=>`<div class="stat"><span>${a}</span><b style="font-size:18px">${b}</b></div>`).join('');
  const mm=Object.entries(G.missMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
- $('#r-missed').innerHTML=mm.length?'つまずいた文字　'+mm.map(([c,n])=>`<span class="mchip"><b>${ez(c)}</b>${codeHTML(TABLES[G.table][c]||'')}×${n}</span>`).join(''):'';
- $('#r-ranking').innerHTML=all[rankKey()].map(e=>`<li class="${e===entry?'me':''}">${yen(e.yen)}<span>${new Date(e.date).toLocaleDateString('ja-JP')} ・ ${e.wpm} WPM</span></li>`).join('');
+ $('#r-missed').innerHTML=mm.length?L('つまずいた文字　','Trouble letters　')+mm.map(([c,n])=>`<span class="mchip"><b>${ez(c)}</b>${codeHTML(TABLES[G.table][c]||'')}×${n}</span>`).join(''):'';
+ $('#r-ranking').innerHTML=all[rankKey()].map(e=>`<li class="${e===entry?'me':''}">${yen(e.yen)}<span>${new Date(e.date).toLocaleDateString(L('ja-JP','en-US'))} ・ ${e.wpm} WPM</span></li>`).join('');
  G.shareEntry={mode:rankKey(),yen:G.sales,wpm:entry.wpm,items:G.done,sent:false};
  show('result');
  shareResult();
@@ -1342,13 +1422,13 @@ $('#go2').onclick=startGame;
 $('#open-settings').onclick=()=>show('menu');
 $('#back-home').onclick=()=>show('home');
 function renderHome(){
- $('#home-sum').textContent=`電鍵：${S.keyType==='paddle'?'パドル':'ストレート'}`;
+ $('#home-sum').textContent=L(`電鍵：${S.keyType==='paddle'?'パドル':'ストレート'}`,`Key: ${S.keyType==='paddle'?'Paddle':'Straight'}`);
 }
 $('#r-again').onclick=startGame;
 $('#r-menu').onclick=()=>show('home');
 function renderBest(){
  const l=store.get('morseuchi.rank',{})[`${S.keyType}-${S.level}-${S.course}`];
- $('#best').textContent=l&&l.length?`・ 自己ベスト ${yen(l[0].yen)}`:'';
+ $('#best').textContent=l&&l.length?L(`・ 自己ベスト ${yen(l[0].yen)}`,`· Best ${yen(l[0].yen)}`):'';
 }
 
 /* ---------- 自由練習 ---------- */
@@ -1396,7 +1476,7 @@ function renderTree(){
  $('#tree-body').hidden=!S.freeTree;
  if(!S.freeTree)return;
  const tb=S.freeTable;
- $('#tree-legend').textContent='○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります';
+ $('#tree-legend').textContent=L('○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります','○ = ends in a dit　□ = ends in a dah　Tap to hear it');
  if(treeKey===tb){paintTree();fitTree();return}
  treeKey=tb;
  const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
@@ -1491,20 +1571,21 @@ function bar(x,a,b,h){if(b<0)return;a=Math.max(a,0);x.fillStyle=INK;const y=h*.4
 // file:// で開いたときはサーバーがないので、ログインもみんなのランキングも出さない。
 const ONLINE=/^https?:$/.test(location.protocol);
 let acct=store.get('tontsu.acct',null),acctNote='';
+const ERR_EN={name:'Name must be 1–16 characters',pass:'Passphrase must be 4–64 characters',race:'That name was just taken. Please try again',locked:'Too many wrong passphrases. Wait about 10 minutes and try again',taken:'That name is already taken. Either the passphrase is wrong, or pick another name',expired:'Your login has expired. Please log in again',invalid:'The score could not be accepted',too_fast:'Scores were sent too quickly',not_logged_in:'You are not logged in',server:'Server error'};
 async function api(path,body){
  const h={'content-type':'application/json'};if(acct)h.authorization='Bearer '+acct.token;
  let r,d=null;
  try{r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined});d=await r.json()}catch(e){}
- if(!r||!d)throw Object.assign(new Error('サーバーにつながりません'),{status:0});
- if(!r.ok){if(r.status===401&&acct&&path!=='login')setAcct(null);throw Object.assign(new Error(d.error||'エラーが起きました'),{status:r.status})}
+ if(!r||!d)throw Object.assign(new Error(L('サーバーにつながりません',"Can't reach the server")),{status:0});
+ if(!r.ok){if(r.status===401&&acct&&path!=='login')setAcct(null);throw Object.assign(new Error((EN&&ERR_EN[d.code])||d.error||L('エラーが起きました','Something went wrong')),{status:r.status})}
  return d;
 }
 function setAcct(a){acct=a;store.set('tontsu.acct',a);renderAcct()}
 function renderAcct(){
  const el=$('#acct');el.hidden=!ONLINE;if(!ONLINE)return;
  el.innerHTML=acct
-  ?`<span><b>${esc(acct.name)}</b> さん${acctNote?' ・ '+acctNote:''}</span><button class="btn small" id="acct-out">ログアウト</button>`
-  :`<span>ゲストで遊んでいます（記録はこの端末だけ）</span><button class="btn small" id="acct-in">ログイン</button>`;
+  ?`<span><b>${esc(acct.name)}</b>${L(' さん','')}${acctNote?L(' ・ ',' · ')+acctNote:''}</span><button class="btn small" id="acct-out">${L('ログアウト','Log out')}</button>`
+  :`<span>${L('ゲストで遊んでいます（記録はこの端末だけ）','Playing as a guest (scores stay on this device)')}</span><button class="btn small" id="acct-in">${L('ログイン','Log in')}</button>`;
  if(acct)$('#acct-out').onclick=logout;else $('#acct-in').onclick=openLogin;
 }
 function openLogin(){
@@ -1520,7 +1601,7 @@ $('#login-form').onsubmit=async e=>{
  try{
   const d=await api('login',{name:$('#login-name').value,pass:$('#login-pass').value});
   store.set('tontsu.lastName',d.name);$('#login-pass').value='';
-  acctNote=d.created?'登録しました':'';setAcct({token:d.token,name:d.name});closeLogin();
+  acctNote=d.created?L('登録しました','registered'):'';setAcct({token:d.token,name:d.name});closeLogin();
   if(screen==='result')shareResult();
  }catch(err){$('#login-err').textContent=err.message}
  finally{btn.disabled=false}
@@ -1533,7 +1614,7 @@ async function logout(){
 async function shareResult(){
  const se=G.shareEntry,box=$('#r-shared'),list=$('#r-shared-list'),note=$('#r-shared-note');
  if(!ONLINE||!se){box.hidden=true;return}
- box.hidden=false;list.innerHTML='<li style="list-style:none">読み込み中…</li>';note.textContent='';
+ box.hidden=false;list.innerHTML=`<li style="list-style:none">${L('読み込み中…','Loading…')}</li>`;note.textContent='';
  let d,msg='';
  try{
   if(acct&&!se.sent&&se.yen>0){d=await api('scores',{mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items});se.sent=true}
@@ -1547,11 +1628,11 @@ async function shareResult(){
  const mine=acct&&d.me?d.me.name:null;
  list.innerHTML=d.top.length
   ?d.top.map(e=>`<li class="${e.name===mine?'me':''}"><b class="who">${esc(e.name)}</b>${yen(e.yen)}<span>${e.wpm} WPM</span></li>`).join('')
-  :'<li style="list-style:none">まだ記録がありません</li>';
+  :`<li style="list-style:none">${L('まだ記録がありません','No scores yet')}</li>`;
  if(acct){
-  note.innerHTML=(d.me?`${esc(acct.name)} さんは <b>${d.me.rank}位</b>（${d.players}人中）・ 自己ベスト ${yen(d.me.yen)}`:'売上が ¥0 の記録は載りません')+(msg?`<span>（${esc(msg)}）</span>`:'');
+  note.innerHTML=(d.me?L(`${esc(acct.name)} さんは <b>${d.me.rank}位</b>（${d.players}人中）・ 自己ベスト ${yen(d.me.yen)}`,`${esc(acct.name)}: <b>#${d.me.rank}</b> of ${d.players} · Best ${yen(d.me.yen)}`):L('売上が ¥0 の記録は載りません','Scores of ¥0 are not listed'))+(msg?`<span>（${esc(msg)}）</span>`:'');
  }else{
-  note.innerHTML='<span>ログインすると、いまの記録もここに載ります</span><button class="btn small" id="r-login">ログイン</button>';
+  note.innerHTML=`<span>${L('ログインすると、いまの記録もここに載ります','Log in to put this score on the board')}</span><button class="btn small" id="r-login">${L('ログイン','Log in')}</button>`;
   $('#r-login').onclick=openLogin;
  }
 }
