@@ -1104,7 +1104,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.5.1';
+const VERSION='v0.6.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1183,13 +1183,15 @@ $('#m-clear').onclick=()=>{menuRx='';$('#m-rx').textContent=''};
 /* ---------- ゲーム ---------- */
 const G={running:false,slips:[]};
 /* 商品の絵 */
+const MELON_RATE=.05;
 // 商品ごとに値段を決めておく（安い順）。お題の料金を計算したら、いちばん近い値段の商品を流す
 const NETA={
  candy:{name:'あめ玉',img:'candy',price:30},moyashi:{name:'もやし',img:'moyashi',price:50},banana:{name:'バナナ',img:'banana',price:70},
  milk:{name:'牛乳',img:'milk',price:100},bread:{name:'食パン',img:'bread',price:130},eggs:{name:'たまご',img:'eggs',price:170},
  karaage:{name:'唐揚げ',img:'karaage',price:220},bento:{name:'お弁当',img:'bento',price:260},melon:{name:'メロン',img:'melon',price:400},
 };
-const netaFor=fee=>Object.keys(NETA).reduce((a,k)=>Math.abs(Math.log(NETA[k].price/fee))<Math.abs(Math.log(NETA[a].price/fee))?k:a);
+// メロンは料金では選ばない（まれに来る特別な商品）。ふつうの商品はお弁当まで
+const netaFor=fee=>Object.keys(NETA).filter(k=>k!=='melon').reduce((a,k)=>Math.abs(Math.log(NETA[k].price/fee))<Math.abs(Math.log(NETA[a].price/fee))?k:a);
 const PLATES=[[90,'white'],[150,'yellow'],[260,'red'],[99999,'black-gold']];
 if(EN)Object.entries({candy:'Candy',moyashi:'Bean sprouts',banana:'Bananas',milk:'Milk',bread:'Bread',eggs:'Eggs',karaage:'Fried chicken',bento:'Bento',melon:'Melon'}).forEach(([k,v])=>{if(NETA[k])NETA[k].name=v});
 const dishHTML=(kind,plate)=>`<img class="plate" src="assets/img/tray-${plate[1]}.webp" alt=""><img class="neta" src="assets/img/item-${NETA[kind].img}.webp" alt="${NETA[kind].name}">`;
@@ -1261,7 +1263,8 @@ function spawn(p0){
  const text=pickWord(G.level),{glyphs,units}=buildUnits(text,G.table);
  const lucky=G.seq>1&&Math.random()<.14; // たまに料金2倍の商品（高い商品になる）
  const fee=Math.max(30,Math.round((20+15*units.length)*S.wpm/12/10)*10)*(G.level==='wabun'?1.2:1)*(1+(G.lv-1)*.1)*(lucky?2:1); // 速くなるほど少し高い商品
- const kind=netaFor(fee),urgent=kind==='melon';
+ const urgent=G.seq>1&&Math.random()<MELON_RATE; // どのお題・レベルでも同じ確率でメロンが来る
+ const kind=urgent?'melon':netaFor(fee);
  const el=document.createElement('div');el.className='tg'+(urgent?' urgent':'');
  const s={id:G.seq++,kind,text,glyphs,units,idx:0,missed:false,p:p0||0,fee:NETA[kind].price,urgent,el,state:'belt',hintFor:-1};
  const belt=$('#g-belt');el.classList.add('enter');belt.appendChild(el);G.slips.push(s);renderSlip(s);
