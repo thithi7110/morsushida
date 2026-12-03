@@ -6,7 +6,8 @@ const SESSION_DAYS = 180;
 const MAX_FAILS = 10;          // 合言葉をこの回数まちがえると
 const LOCK_MS = 10 * 60000;    // しばらくロックする
 const SCORE_INTERVAL_MS = 30000; // 1ゲームは最短60秒なので、これより短い間隔の送信は受けない
-const MODE_RE = /^(paddle|straight)-(char|short|long|wabun)-(60|90|120)$/;
+// 電鍵-レベル-お題-シフト。レベルはホームの3段階だけ（カスタムは載せない）
+const MODE_RE = /^(paddle|straight)-(easy|normal|hard)-(char|short|long|wabun)-(60|90|120)$/;
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');

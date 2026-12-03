@@ -625,6 +625,8 @@ body:not([data-screen="home"]) .about{display:none}
       <div class="rk-picks">
         <div><div class="pick-label">電鍵</div>
           <div class="seg fill" data-rk="key" style="--n:2"><button data-v="paddle">パドル</button><button data-v="straight">ストレート</button></div></div>
+        <div><div class="pick-label">レベル</div>
+          <div class="seg fill" data-rk="preset" style="--n:3"><button data-v="easy">はじめて</button><button data-v="normal">なれてきた</button><button data-v="hard">上級</button></div></div>
         <div><div class="pick-label">お題</div>
           <div class="seg fill" data-rk="level" style="--n:4"><button data-v="char">1文字</button><button data-v="short">単語</button><button data-v="long">長文</button><button data-v="wabun">和文</button></div></div>
         <div><div class="pick-label">シフト</div>
@@ -1101,7 +1103,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.4.0';
+const VERSION='v0.5.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1197,7 +1199,8 @@ function fx(name,rect,cls){
 const LEVELNAME=EN?{char:'Letters',short:'Words',long:'Calls & phrases',wabun:'Wabun'}:{char:'1文字',short:'短い単語',long:'長文・コール',wabun:'和文'};
 const COURSES={60:{name:L('ショート','Short')},90:{name:L('レギュラー','Regular')},120:{name:L('ロング','Long')}};
 const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
-function infoLine(){return EN?`${COURSES[G.course].name} shift · ${S.keyType==='paddle'?'Paddle (iambic '+S.iambic+')':'Straight key'} · ${LEVELNAME[G.level]} · ${S.wpm} WPM`:`${COURSES[G.course].name}シフト ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
+const PRESETNAME=EN?{easy:'Beginner',normal:'Intermediate',hard:'Expert',custom:'Custom'}:{easy:'はじめて',normal:'なれてきた',hard:'上級',custom:'カスタム'};
+function infoLine(){return EN?`${PRESETNAME[G.preset]} · ${COURSES[G.course].name} shift · ${S.keyType==='paddle'?'Paddle (iambic '+S.iambic+')':'Straight key'} · ${LEVELNAME[G.level]} · ${S.wpm} WPM`:`${PRESETNAME[G.preset]} ・ ${COURSES[G.course].name}シフト ・ ${S.keyType==='paddle'?'パドル（ヤンビック'+S.iambic+'）':'ストレート'} ・ ${LEVELNAME[G.level]} ・ ${S.wpm} WPM`}
 
 /* 効果音（サイドトーンとは別に、控えめな音量で） */
 function sfx(notes,type='sine',vol=1){
@@ -1229,7 +1232,7 @@ function startGame(){
  audio();releaseAll();
  if(!COURSES[S.course]){S.course=60;save()}
  G.slips.forEach(s=>s.el.remove());
- Object.assign(G,{running:false,level:S.level,course:S.course,table:S.level==='wabun'?'wabun':'intl',correct:0,miss:0,done:0,urgentDone:0,perfect:0,lost:0,sales:0,streak:0,maxStreak:0,bonus:0,penalty:0,lastCd:0,missMap:{},slips:[],seq:0,lv:1,lastT:0});
+ Object.assign(G,{running:false,preset:S.preset,level:S.level,course:S.course,table:S.level==='wabun'?'wabun':'intl',correct:0,miss:0,done:0,urgentDone:0,perfect:0,lost:0,sales:0,streak:0,maxStreak:0,bonus:0,penalty:0,lastCd:0,missMap:{},slips:[],seq:0,lv:1,lastT:0});
  G.travel=travelTime(G.level)*({slow:2.2,normal:1.5,fast:1}[S.lane]||2.2);G.travel0=G.travel;$('#g-lv').textContent='Lv1';
  // 前のゲームの表示を残さない（表示済みのお題の番号、バナーや光る演出。画面に戻るとアニメーションが再生し直されるため）
  shownId=-1;resetBanner();
@@ -1415,7 +1418,8 @@ function lastCount(left){
  el.textContent=n;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');SFX.last(n);
 }
 const RANKS=EN?[[0,'Cashier in training'],[10,'Rookie cashier'],[20,'Cashier'],[35,'Veteran cashier'],[50,'Head cashier'],[70,'Legendary cashier']]:[[0,'見習いレジ係'],[10,'新人レジ係'],[20,'一人前のレジ係'],[35,'ベテランレジ係'],[50,'レジ主任'],[70,'伝説のレジ打ち']];
-const rankKey=()=>`${S.keyType}-${G.level}-${G.course}`;
+// レベルでヒントや流れる速さが変わるので、レベルも条件に入れる。カスタムは「この端末」だけ
+const rankKey=()=>`${S.keyType}-${G.preset}-${G.level}-${G.course}`;
 function endGame(aborted){
  G.running=false;clearInterval(G.cd);resetBanner();releaseAll();stopPlay();
  G.lastCd=0;$('#g-last').hidden=true;$('#s-game').classList.remove('hurry');
@@ -1438,7 +1442,7 @@ function endGame(aborted){
  const mm=Object.entries(G.missMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
  $('#r-missed').innerHTML=mm.length?L('つまずいた文字　','Trouble letters　')+mm.map(([c,n])=>`<span class="mchip"><b>${ez(c)}</b>${codeHTML(TABLES[G.table][c]||'')}×${n}</span>`).join(''):'';
  $('#r-ranking').innerHTML=all[rankKey()].map(e=>`<li class="${e===entry?'me':''}">${yen(e.yen)}<span>${new Date(e.date).toLocaleDateString(L('ja-JP','en-US'))} ・ ${e.wpm} WPM</span></li>`).join('');
- G.shareEntry={mode:rankKey(),yen:G.sales,wpm:entry.wpm,items:G.done,sent:false};
+ G.shareEntry={mode:rankKey(),custom:G.preset==='custom',yen:G.sales,wpm:entry.wpm,items:G.done,sent:false};
  show('result');
  shareResult();
 }
@@ -1455,7 +1459,7 @@ function renderHome(){
 $('#r-again').onclick=startGame;
 $('#r-menu').onclick=()=>show('home');
 function renderBest(){
- const l=store.get('morseuchi.rank',{})[`${S.keyType}-${S.level}-${S.course}`];
+ const l=store.get('morseuchi.rank',{})[`${S.keyType}-${S.preset}-${S.level}-${S.course}`];
  $('#best').textContent=l&&l.length?L(`・ 自己ベスト ${yen(l[0].yen)}`,`· Best ${yen(l[0].yen)}`):'';
 }
 
@@ -1645,7 +1649,9 @@ async function logout(){
 async function shareResult(){
  const se=G.shareEntry,box=$('#r-shared'),list=$('#r-shared-list'),note=$('#r-shared-note');
  if(!ONLINE||!se){box.hidden=true;return}
- box.hidden=false;list.innerHTML=`<li style="list-style:none">${L('読み込み中…','Loading…')}</li>`;note.textContent='';
+ box.hidden=false;note.textContent='';
+ if(se.custom){list.innerHTML='';note.innerHTML=`<span>${L('詳細設定で調整した「カスタム」の記録は、みんなのランキングには載りません。ホームでレベルを選び直すと載ります','Scores with custom settings are not put on the board. Pick a level on the home screen to compete.')}</span>`;return}
+ list.innerHTML=`<li style="list-style:none">${L('読み込み中…','Loading…')}</li>`;
  let d,msg='';
  try{
   if(acct&&!se.sent&&se.yen>0){d=await api('scores',{mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items});se.sent=true}
@@ -1669,12 +1675,12 @@ async function shareResult(){
 }
 
 /* ---------- ランキング画面 ---------- */
-// 条件を選んで、みんなのランキングの上位50人を見る。#ranking/電鍵-お題-シフト の URL で直接開ける
-const RK={key:'paddle',level:'char',course:60};
-const rkMode=()=>`${RK.key}-${RK.level}-${RK.course}`;
+// 条件を選んで、みんなのランキングの上位50人を見る。#ranking/電鍵-レベル-お題-シフト の URL で直接開ける
+const RK={key:'paddle',preset:'easy',level:'char',course:60};
+const rkMode=()=>`${RK.key}-${RK.preset}-${RK.level}-${RK.course}`;
 function openRank(mode){
- const m=/^(paddle|straight)-(char|short|long|wabun)-(60|90|120)$/.exec(mode||'');
- Object.assign(RK,m?{key:m[1],level:m[2],course:+m[3]}:{key:S.keyType,level:S.level,course:S.course});
+ const m=/^(paddle|straight)-(easy|normal|hard)-(char|short|long|wabun)-(60|90|120)$/.exec(mode||'');
+ Object.assign(RK,m?{key:m[1],preset:m[2],level:m[3],course:+m[4]}:{key:S.keyType,preset:S.preset==='custom'?'easy':S.preset,level:S.level,course:S.course});
  show('rank');
 }
 $$('.seg[data-rk]').forEach(seg=>seg.addEventListener('click',e=>{
