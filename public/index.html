@@ -866,6 +866,7 @@ const DEF={preset:'easy',lenient:true,keyType:'paddle',iambic:'B',reverse:false,
  dotKeys:['KeyZ','BracketLeft','ArrowLeft','ControlLeft'],dashKeys:['KeyX','BracketRight','ArrowRight','ControlRight'],straightKeys:['Space','ControlLeft','ControlRight']};
 const S=Object.assign({},DEF,store.get('morseuchi.settings',{}));
 if(![60,90,120].includes(S.course))S.course=60;
+if(S.wpm===20&&S.gap===0.9&&S.hint==='none'&&S.lane==='fast'&&S.lenient===false&&S.adaptive)S.lenient=true; // v0.5.0 までの上級をいまの上級に合わせる
 const save=()=>store.set('morseuchi.settings',S);
 const U=()=>1200/S.wpm;
 
@@ -1103,12 +1104,13 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.5.0';
+const VERSION='v0.5.1';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
  normal:{wpm:15,gap:1,hint:'miss',lane:'normal',lenient:true,adaptive:true},
- hard:{wpm:20,gap:0.9,hint:'none',lane:'fast',lenient:false,adaptive:true},
+ // 上級も「待ってくれる」。きびしくすると、区切りの判定が20WPMに固定されたまま打ち手の速さを学習できず、文字が細切れになって遊べない
+ hard:{wpm:20,gap:0.9,hint:'none',lane:'fast',lenient:true,adaptive:true},
 };
 function presetMatch(){for(const [k,v] of Object.entries(PRESETS))if(Object.entries(v).every(([a,b])=>S[a]===b))return k;return 'custom'}
 function bindSegs(){
