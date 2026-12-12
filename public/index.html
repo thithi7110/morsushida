@@ -7,6 +7,9 @@
 <meta name="description" content="スーパーのレジに流れてくる商品のお題を、モールス信号で打って通していく練習ゲーム。パドル（エレキー）とストレートキーに対応し、欧文・和文を選べます。符号ツリーを見ながらの自由練習も。インストール不要、ブラウザですぐ遊べます。">
 <link rel="canonical" href="https://ditditdah.bid/">
 <link rel="icon" href="assets/img/clerk.webp" type="image/webp">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/img/icon-192.png">
+<meta name="theme-color" content="#0f2427">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="トンツーレジ">
 <meta property="og:title" content="トンツーレジ｜レジ打ちでモールス信号を練習するゲーム">
@@ -1120,7 +1123,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.7.1';
+const VERSION='v0.8.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1690,7 +1693,10 @@ async function shareResult(){
   if(acct&&!se.sent&&se.yen>0){d=await api('scores',{mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items});se.sent=true}
   else d=await api('ranking?mode='+se.mode);
  }catch(err){
-  if(err.status===0){box.hidden=true;return}
+  if(err.status===0){ // オフライン。送れなかった記録はそのまま（次に送ることはしない）
+   if(acct&&!se.sent&&se.yen>0){list.innerHTML='';note.innerHTML=`<span>${L('オフラインなので、この記録はみんなのランキングに送れませんでした','You are offline, so this score was not sent to the leaderboard')}</span>`}
+   else box.hidden=true;
+   return}
   msg=err.message;
   try{d=await api('ranking?mode='+se.mode)}catch(e){box.hidden=true;return}
  }
@@ -1752,6 +1758,8 @@ bindSegs();S.preset=presetMatch();applySettings();show('home');requestAnimationF
 renderAcct();
 if(startHash.startsWith('#ranking'))openRank(startHash.split('/')[1]);
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#ranking')&&screen!=='game')openRank(location.hash.split('/')[1])});
+// オフラインでも遊べるように、サービスワーカーで本体と画像を保存しておく（https か localhost のときだけ）
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 if(ONLINE&&acct)api('me').then(d=>{if(d.name!==acct.name)setAcct({...acct,name:d.name})}).catch(()=>{});
 })();
 </script>
