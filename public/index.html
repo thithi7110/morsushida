@@ -1123,7 +1123,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.8.0';
+const VERSION='v0.9.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1478,7 +1478,7 @@ function endGame(aborted){
  const mm=Object.entries(G.missMap).sort((a,b)=>b[1]-a[1]).slice(0,8);
  $('#r-missed').innerHTML=mm.length?L('つまずいた文字　','Trouble letters　')+mm.map(([c,n])=>`<span class="mchip"><b>${ez(c)}</b>${codeHTML(TABLES[G.table][c]||'')}×${n}</span>`).join(''):'';
  $('#r-ranking').innerHTML=all[rankKey()].map(e=>`<li class="${e===entry?'me':''}">${yen(e.yen)}<span>${new Date(e.date).toLocaleDateString(L('ja-JP','en-US'))} ・ ${e.wpm} WPM</span></li>`).join('');
- G.shareEntry={mode:rankKey(),custom:G.preset==='custom',yen:G.sales,wpm:entry.wpm,items:G.done,sent:false};
+ G.shareEntry={mode:rankKey(),custom:G.preset==='custom',yen:G.sales,wpm:entry.wpm,items:G.done,at:Date.now(),sent:false};
  show('result');
  shareResult();
 }
@@ -1672,6 +1672,7 @@ $('#login-form').onsubmit=async e=>{
   const d=await api('login',{name:$('#login-name').value,pass:$('#login-pass').value});
   store.set('tontsu.lastName',d.name);$('#login-pass').value='';
   acctNote=d.created?L('登録しました','registered'):'';setAcct({token:d.token,name:d.name});closeLogin();
+  flushPending();
   if(screen==='result')shareResult();
   if(screen==='rank')renderRank();
  }catch(err){$('#login-err').textContent=err.message}
@@ -1690,12 +1691,14 @@ async function shareResult(){
  list.innerHTML=`<li style="list-style:none">${L('読み込み中…','Loading…')}</li>`;
  let d,msg='';
  try{
-  if(acct&&!se.sent&&se.yen>0){d=await api('scores',{mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items});se.sent=true}
+  if(acct&&!se.sent&&se.yen>0){d=await api('scores',{mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items});se.sent=true;flushPending()}
   else d=await api('ranking?mode='+se.mode);
  }catch(err){
-  if(err.status===0){ // オフライン。送れなかった記録はそのまま（次に送ることはしない）
-   if(acct&&!se.sent&&se.yen>0){list.innerHTML='';note.innerHTML=`<span>${L('オフラインなので、この記録はみんなのランキングに送れませんでした','You are offline, so this score was not sent to the leaderboard')}</span>`}
-   else box.hidden=true;
+  if(err.status===0){ // オフライン。ログイン中なら記録を取っておいて、つながったら送る
+   if(acct&&!se.sent&&se.yen>0){
+    queueScore(se);se.sent=true;
+    list.innerHTML='';note.innerHTML=`<span>${L('オフラインなので、この記録はつながったときにみんなのランキングへ送ります','You are offline. This score will be sent to the leaderboard once you are back online')}</span>`;
+   }else box.hidden=true;
    return}
   msg=err.message;
   try{d=await api('ranking?mode='+se.mode)}catch(e){box.hidden=true;return}
@@ -1712,6 +1715,37 @@ async function shareResult(){
   $('#r-login').onclick=openLogin;
  }
 }
+
+// オフラインで遊んだ記録。ログイン中の名前と一緒に取っておき、つながったら /api/scores/offline でまとめて送る
+const PENDING_KEY='tontsu.pending',PENDING_MAX=100,PENDING_DAYS=30;
+const sameName=(a,b)=>String(a).normalize('NFKC').toLowerCase()===String(b).normalize('NFKC').toLowerCase();
+function queueScore(se){
+ const list=store.get(PENDING_KEY,[]);
+ list.push({name:acct.name,mode:se.mode,yen:se.yen,wpm:se.wpm,items:se.items,at:se.at});
+ // 多すぎたら売上の低いものから捨てる（ランキングは自己ベストで並ぶので）
+ if(list.length>PENDING_MAX){list.sort((a,b)=>b.yen-a.yen);list.length=PENDING_MAX}
+ store.set(PENDING_KEY,list);
+}
+let flushing=false;
+async function flushPending(){
+ if(!ONLINE||!acct||flushing)return;
+ const old=Date.now()-PENDING_DAYS*86400000+60000;
+ let all=store.get(PENDING_KEY,[]).filter(e=>e.at>old); // 古すぎる記録はサーバーが受けないので捨てる
+ const mine=all.filter(e=>sameName(e.name,acct.name));
+ store.set(PENDING_KEY,all);
+ if(!mine.length)return;
+ flushing=true;
+ try{
+  const d=await api('scores/offline',{scores:mine.map(({mode,yen,wpm,items,at})=>({mode,yen,wpm,items,at}))});
+  all=store.get(PENDING_KEY,[]).filter(e=>!mine.some(m=>m.at===e.at&&sameName(m.name,e.name)));
+  store.set(PENDING_KEY,all);
+  if(d.saved){acctNote=L(`オフラインの記録を${d.saved}件送りました`,`Sent ${d.saved} offline score${d.saved>1?'s':''}`);renderAcct()}
+ }catch(err){
+  // つながらない・ログインが切れたときは取っておく。中身がおかしいと言われたものは送り直しても受けないので捨てる
+  if(err.status===400||err.status===429){store.set(PENDING_KEY,store.get(PENDING_KEY,[]).filter(e=>!mine.some(m=>m.at===e.at&&sameName(m.name,e.name))))}
+ }finally{flushing=false}
+}
+addEventListener('online',()=>flushPending());
 
 /* ---------- ランキング画面 ---------- */
 // 条件を選んで、みんなのランキングの上位50人を見る。#ranking/電鍵-レベル-お題-シフト の URL で直接開ける
@@ -1760,7 +1794,7 @@ if(startHash.startsWith('#ranking'))openRank(startHash.split('/')[1]);
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#ranking')&&screen!=='game')openRank(location.hash.split('/')[1])});
 // オフラインでも遊べるように、サービスワーカーで本体と画像を保存しておく（https か localhost のときだけ）
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
-if(ONLINE&&acct)api('me').then(d=>{if(d.name!==acct.name)setAcct({...acct,name:d.name})}).catch(()=>{});
+if(ONLINE&&acct)api('me').then(d=>{if(d.name!==acct.name)setAcct({...acct,name:d.name});flushPending()}).catch(()=>{});
 })();
 </script>
 

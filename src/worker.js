@@ -6,6 +6,8 @@ const SESSION_DAYS = 180;
 const MAX_FAILS = 10;          // 合言葉をこの回数まちがえると
 const LOCK_MS = 10 * 60000;    // しばらくロックする
 const SCORE_INTERVAL_MS = 30000; // 1ゲームは最短60秒なので、これより短い間隔の送信は受けない
+const OFFLINE_MAX_AGE_MS = 30 * DAY; // オフラインの記録は、遊んでから30日以内のものだけ受ける
+const OFFLINE_MAX = 100;            // 1回に受ける件数
 // 電鍵-レベル-お題-シフト。レベルはホームの3段階だけ（カスタムは載せない）
 const MODE_RE = /^(paddle|straight)-(easy|normal|hard)-(char|short|long|wabun)-(60|90|120)$/;
 
@@ -129,16 +131,23 @@ async function ranking(env, mode, user, limit = 10) {
   return { mode, players, top: top.results, me };
 }
 
+// 1件の記録の中身を確かめる。だめなら日本語の説明を返す
+function badScore(b) {
+  const yen = Number(b.yen), wpm = Number(b.wpm), items = Number(b.items);
+  if (!MODE_RE.test(String(b.mode || ''))) return '条件が正しくありません';
+  if (!Number.isInteger(yen) || yen < 0 || yen > 1000000) return '売上が正しくありません';
+  if (!Number.isFinite(wpm) || wpm < 0 || wpm > 100) return '速さが正しくありません';
+  if (!Number.isInteger(items) || items < 0 || items > 1000) return '個数が正しくありません';
+  return null;
+}
+
 async function postScore(req, env) {
   const user = await currentUser(req, env);
   if (!user) return fail(401, 'expired', 'ログインが切れました。もう一度ログインしてください');
   const b = await body(req);
-  const mode = String(b.mode || '');
-  const yen = Number(b.yen), wpm = Number(b.wpm), items = Number(b.items);
-  if (!MODE_RE.test(mode)) return fail(400, 'invalid', '条件が正しくありません');
-  if (!Number.isInteger(yen) || yen < 0 || yen > 1000000) return fail(400, 'invalid', '売上が正しくありません');
-  if (!Number.isFinite(wpm) || wpm < 0 || wpm > 100) return fail(400, 'invalid', '速さが正しくありません');
-  if (!Number.isInteger(items) || items < 0 || items > 1000) return fail(400, 'invalid', '個数が正しくありません');
+  const bad = badScore(b);
+  if (bad) return fail(400, 'invalid', bad);
+  const mode = String(b.mode), yen = Number(b.yen), wpm = Number(b.wpm), items = Number(b.items);
 
   const now = Date.now();
   const last = await env.DB.prepare('SELECT MAX(created_at) AS t FROM scores WHERE user_id = ?').bind(user.id).first('t');
@@ -146,6 +155,36 @@ async function postScore(req, env) {
   await env.DB.prepare('INSERT INTO scores (user_id, mode, yen, wpm, items, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(user.id, mode, yen, Math.round(wpm * 10) / 10, items, now).run();
   return json(await ranking(env, mode, user));
+}
+
+// オフラインで遊んだ記録をまとめて受ける。{scores:[{mode, yen, wpm, items, at}]}。at は遊んだ時刻（ミリ秒）
+// 遊んだ時刻のまま保存する。1ゲームは最短60秒なので、時刻どうしが30秒より近い記録は受けない
+async function postOfflineScores(req, env) {
+  const user = await currentUser(req, env);
+  if (!user) return fail(401, 'expired', 'ログインが切れました。もう一度ログインしてください');
+  const b = await body(req);
+  const list = Array.isArray(b.scores) ? b.scores : null;
+  if (!list || !list.length || list.length > OFFLINE_MAX) return fail(400, 'invalid', '記録が正しくありません');
+  const now = Date.now();
+  for (const s of list) {
+    const bad = badScore(s);
+    if (bad) return fail(400, 'invalid', bad);
+    const at = Number(s.at);
+    if (!Number.isInteger(at) || at > now + 60000 || at < now - OFFLINE_MAX_AGE_MS) return fail(400, 'invalid', '遊んだ時刻が正しくありません');
+  }
+  const ats = list.map((s) => Number(s.at)).sort((a, b) => a - b);
+  for (let i = 1; i < ats.length; i++) {
+    if (ats[i] - ats[i - 1] < SCORE_INTERVAL_MS) return fail(429, 'too_fast', '記録の送信が早すぎます');
+  }
+  // 同じ記録を2回送られても1件にする（送ったあと返事を受け取れなかったときの送り直し）
+  const stmts = list.map((s) =>
+    env.DB.prepare(
+      `INSERT INTO scores (user_id, mode, yen, wpm, items, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM scores WHERE user_id = ?1 AND created_at = ?6)`,
+    ).bind(user.id, String(s.mode), Number(s.yen), Math.round(Number(s.wpm) * 10) / 10, Number(s.items), Math.min(Number(s.at), now)),
+  );
+  const res = await env.DB.batch(stmts);
+  return json({ saved: res.reduce((n, r) => n + (r.meta.changes || 0), 0) });
 }
 
 async function api(req, env, path) {
@@ -157,6 +196,7 @@ async function api(req, env, path) {
     return user ? json({ name: user.name }) : fail(401, 'not_logged_in', 'ログインしていません');
   }
   if (path === '/api/scores' && method === 'POST') return postScore(req, env);
+  if (path === '/api/scores/offline' && method === 'POST') return postOfflineScores(req, env);
   if (path === '/api/ranking' && method === 'GET') {
     const params = new URL(req.url).searchParams;
     const mode = params.get('mode') || '';
