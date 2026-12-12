@@ -1120,7 +1120,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.7.0';
+const VERSION='v0.7.1';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1544,11 +1544,11 @@ function renderTree(){
  $('#tree-legend').textContent=L('○＝短点で終わる　□＝長点で終わる　押すと音が鳴ります','○ = ends in a dit　□ = ends in a dah　Tap to hear it');
  if(treeKey===tb){paintTree();fitTree();return}
  treeKey=tb;
- const L=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=L.root,P=c=>c?L.pos[c]:R,intl=tb==='intl';
+ const LY=TREE_LAYOUT[tb]||(TREE_LAYOUT[tb]=wabunLayout()),R=LY.root,P=c=>c?LY.pos[c]:R,intl=tb==='intl';
  let ed='',nd='';
- for(const c in L.pos){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
+ for(const c in LY.pos){const [x1,y1]=P(c.slice(0,-1)),[x2,y2]=P(c);ed+=`<line class="ed" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
  ed+=`<line class="ed tick" data-c="" x1="${R[0]}" y1="${R[1]-34}" x2="${R[0]}" y2="${R[1]}"/>`;
- for(const [c,[x,y,side]] of Object.entries(L.pos)){
+ for(const [c,[x,y,side]] of Object.entries(LY.pos)){
   const ch=REV[tb][c]||'';
   if(intl){
    const shape=c.endsWith('.')?`<circle cx="${x}" cy="${y}" r="21"/>`:`<rect x="${x-32}" y="${y-15}" width="64" height="30" rx="4"/>`;
@@ -1558,7 +1558,7 @@ function renderTree(){
    nd+=`<g class="nd in" data-c="${c}">${shape}<text x="${x}" y="${y}">${esc(ch)}</text></g>`;
   }
  }
- const t=$('#tree');t.setAttribute('viewBox',L.viewBox);t.innerHTML=ed+nd;
+ const t=$('#tree');t.setAttribute('viewBox',LY.viewBox);t.innerHTML=ed+nd;
  paintTree();fitTree();
 }
 // 自由練習はスクロールなしの1画面に収める。はみ出すぶんツリーを低くする（配置はそのまま縮小して中央に描く）
