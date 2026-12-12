@@ -306,11 +306,14 @@ body[data-screen="free"] .wrap{padding-bottom:16px}
 .btn.primary.start:active{transform:translateY(2px);box-shadow:0 1px 0 #8a2615}
 .btn.primary.start .go-kbd{border-color:rgba(255,255,255,.55);text-shadow:none}
 .home-sum{margin:0;color:var(--fg);font-size:13.5px;text-align:center}
+.home-mine{margin-left:6px;padding:3px 10px;font-size:12.5px;vertical-align:1px}
 .home-best{font-family:var(--f-mono);color:var(--brass);font-size:13px}
 .home-sub{display:flex;gap:8px;align-items:stretch}
 .home-sub #open-settings{flex:0 0 auto}
 /* ランキング画面 */
 .rk-picks{display:grid;gap:10px;margin-bottom:14px}
+.rk-view{margin-bottom:14px}
+.rk-view button{font-size:15px;font-weight:700}
 .rk-board li span{white-space:nowrap}
 .rk-more{margin-top:10px}
 .btn.free-btn{flex:1;border:2px solid var(--brass);color:var(--brass);font-weight:700;font-size:16px;line-height:1.25;padding:7px 12px;background:rgba(230,171,74,.08)}
@@ -473,7 +476,7 @@ body:not([data-screen="home"]) .about{display:none}
         </div>
       </div>
       <button class="btn primary big start" id="go">はじめる<kbd class="go-kbd">Enter</kbd></button>
-      <p class="home-sum"><span id="home-sum"></span> <span class="home-best" id="best"></span></p>
+      <p class="home-sum"><span id="home-sum"></span> <span class="home-best" id="best"></span> <button class="btn small home-mine" id="go-mine">📒 記録</button></p>
       <p class="home-acct" id="acct" hidden></p>
       <div class="home-sub">
         <button class="btn" id="open-settings">⚙ 設定</button>
@@ -640,12 +643,12 @@ body:not([data-screen="home"]) .about{display:none}
       <button class="btn" id="rk-back">← ホーム</button>
     </div>
     <div class="card">
-      <h2>みんなのランキング</h2>
+      <div class="seg fill rk-view" data-rk="view" style="--n:2"><button data-v="all">みんなのランキング</button><button data-v="mine">自分の記録</button></div>
       <div class="rk-picks">
         <div><div class="pick-label">電鍵</div>
           <div class="seg fill" data-rk="key" style="--n:2"><button data-v="paddle">パドル</button><button data-v="straight">ストレート</button></div></div>
         <div><div class="pick-label">レベル</div>
-          <div class="seg fill" data-rk="preset" style="--n:3"><button data-v="easy">はじめて</button><button data-v="normal">なれてきた</button><button data-v="hard">上級</button></div></div>
+          <div class="seg fill" data-rk="preset" style="--n:3"><button data-v="easy">はじめて</button><button data-v="normal">なれてきた</button><button data-v="hard">上級</button><button data-v="custom" id="rk-custom">カスタム</button></div></div>
         <div><div class="pick-label">お題</div>
           <div class="seg fill" data-rk="level" style="--n:4"><button data-v="char">1文字</button><button data-v="short">単語</button><button data-v="long">長文</button><button data-v="wabun">和文</button></div></div>
         <div><div class="pick-label">シフト</div>
@@ -799,7 +802,7 @@ const STATIC_EN={
  '符号表':'Code chart','欧文':'Latin','打ったとおりに解読します。少し間をあけると単語の区切り（スペース）が入ります。':'Decodes exactly what you key. Pause a little to insert a word space.',
  '符号ツリー':'Code tree','表示':'Show','隠す':'Hide','モールス符号ツリー':'Morse code tree',
  'トンツーレジについて':'About Tontsu Regi',
-'みんなのランキング':'Leaderboard','ランキングをもっと見る':'See the full leaderboard',
+'みんなのランキング':'Leaderboard','自分の記録':'My records','📒 記録':'📒 Records','カスタム':'Custom','ランキングをもっと見る':'See the full leaderboard',
  'トンツーレジは、モールス信号（CW）をゲーム感覚で練習できる無料のブラウザゲームです。スーパーのレジに流れてくる商品のお題をモールス符号で打って、どんどんレジに通していきます。インストールや登録は不要で、パソコンでもスマホでもすぐに遊べます。':'Tontsu Regi is a free browser game for practicing Morse code (CW). You work the checkout at a Japanese supermarket: key in the code shown on each item as it rides down the belt. No install or sign-up needed. Play right away on a computer or phone.',
  'こんな人におすすめ':'Who it is for',
  'アマチュア無線で CW（電信）を始めたい人':'Hams who want to get started on CW',
@@ -1114,7 +1117,7 @@ function show(n){
  screen=n;document.body.dataset.screen=n;
  ['home','menu','game','result','free','rank'].forEach(k=>$('#s-'+k).hidden=k!==n);
  if(n==='rank')renderRank();
- else if(location.hash.startsWith('#ranking')){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+ else if(/^#(ranking|records)/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
  if(n!=='game'){G.running=false}
  E.buf='';renderBuf();
  if(n==='home'||n==='menu'){renderBest();renderHome()}
@@ -1123,7 +1126,7 @@ function show(n){
 }
 
 /* 設定UI */
-const VERSION='v0.9.0';
+const VERSION='v0.10.0';
 $('#ver').textContent=VERSION;
 const PRESETS={
  easy:{wpm:10,gap:1.2,hint:'always',lane:'slow',lenient:true,adaptive:true},
@@ -1748,30 +1751,47 @@ async function flushPending(){
 addEventListener('online',()=>flushPending());
 
 /* ---------- ランキング画面 ---------- */
-// 条件を選んで、みんなのランキングの上位50人を見る。#ranking/電鍵-レベル-お題-シフト の URL で直接開ける
-const RK={key:'paddle',preset:'easy',level:'char',course:60};
+// 「みんなのランキング」（サーバーの上位50人）と「自分の記録」（この端末の上位10件）を、条件を選んで見る。
+// #ranking/電鍵-レベル-お題-シフト（みんな）、#records/…（自分）の URL で直接開ける
+const RK={view:'all',key:'paddle',preset:'easy',level:'char',course:60};
 const rkMode=()=>`${RK.key}-${RK.preset}-${RK.level}-${RK.course}`;
-function openRank(mode){
- const m=/^(paddle|straight)-(easy|normal|hard)-(char|short|long|wabun)-(60|90|120)$/.exec(mode||'');
- Object.assign(RK,m?{key:m[1],preset:m[2],level:m[3],course:+m[4]}:{key:S.keyType,preset:S.preset==='custom'?'easy':S.preset,level:S.level,course:S.course});
+function openRank(mode,view){
+ RK.view=view==='mine'?'mine':'all';
+ const m=/^(paddle|straight)-(easy|normal|hard|custom)-(char|short|long|wabun)-(60|90|120)$/.exec(mode||'');
+ Object.assign(RK,m?{key:m[1],preset:m[2],level:m[3],course:+m[4]}:{key:S.keyType,preset:S.preset,level:S.level,course:S.course});
+ if(RK.view==='all'&&RK.preset==='custom')RK.preset='easy'; // カスタムはみんなのランキングに載らない
  show('rank');
 }
 $$('.seg[data-rk]').forEach(seg=>seg.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
- const k=seg.dataset.rk;RK[k]=k==='course'?+b.dataset.v:b.dataset.v;b.blur();renderRank();
+ const k=seg.dataset.rk;RK[k]=k==='course'?+b.dataset.v:b.dataset.v;b.blur();
+ if(RK.view==='all'&&RK.preset==='custom')RK.preset='easy';
+ renderRank();
 }));
 let rkSeq=0;
 async function renderRank(){
+ const mineView=RK.view==='mine';
+ $('#rk-custom').hidden=!mineView;$('.seg[data-rk="preset"]').style.setProperty('--n',mineView?4:3);
  $$('.seg[data-rk]').forEach(seg=>seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(RK[seg.dataset.rk])))));
- try{history.replaceState(null,'','#ranking/'+rkMode())}catch(e){}
+ try{history.replaceState(null,'',(mineView?'#records/':'#ranking/')+rkMode())}catch(e){}
  const seq=++rkSeq,list=$('#rk-list'),note=$('#rk-note'),row=t=>`<li style="list-style:none">${t}</li>`;
  note.textContent='';
+ const day=t=>new Date(t).toLocaleDateString(L('ja-JP','en-US'));
+ if(mineView){
+  const l=store.get('morseuchi.rank',{})[rkMode()]||[];
+  list.innerHTML=l.length
+   ?l.map(e=>`<li>${yen(e.yen)}<span>${e.wpm} WPM${L(' ・ ',' · ')}${day(e.date)}</span></li>`).join('')
+   :row(L('この条件の記録はまだありません','No records for these settings yet'));
+  const pend=acct?store.get('tontsu.pending',[]).filter(e=>e.mode===rkMode()&&sameName(e.name,acct.name)).length:0;
+  note.innerHTML=`<span>${L('この端末で遊んだ記録の上位10件です','Your top 10 on this device')}</span>`+(pend?`<span>${L(`まだ送っていないオフラインの記録が${pend}件あります`,`${pend} offline score${pend>1?'s':''} not sent yet`)}</span>`:'');
+  return;
+ }
  if(!ONLINE){list.innerHTML=row(L('サーバーにつながっていないので表示できません',"Can't show it without the server"));return}
  list.innerHTML=row(L('読み込み中…','Loading…'));
  let d;
  try{d=await api('ranking?limit=50&mode='+rkMode())}catch(err){if(seq===rkSeq)list.innerHTML=row(esc(err.message));return}
- if(seq!==rkSeq||screen!=='rank')return;
- const mine=acct&&d.me?d.me.name:null,day=t=>new Date(t).toLocaleDateString(L('ja-JP','en-US'));
+ if(seq!==rkSeq||screen!=='rank'||RK.view!=='all')return;
+ const mine=acct&&d.me?d.me.name:null;
  list.innerHTML=d.top.length
   ?d.top.map(e=>`<li class="${e.name===mine?'me':''}"><b class="who">${esc(e.name)}</b>${yen(e.yen)}<span>${e.wpm} WPM${L(' ・ ',' · ')}${day(e.at)}</span></li>`).join('')
   :row(L('まだ記録がありません','No scores yet'));
@@ -1783,6 +1803,7 @@ async function renderRank(){
   $('#rk-login').onclick=openLogin;
  }
 }
+$('#go-mine').onclick=()=>openRank(null,'mine');
 $('#rk-back').onclick=()=>show('home');
 $('#r-more').onclick=()=>openRank(G.shareEntry&&G.shareEntry.mode);
 
@@ -1790,8 +1811,8 @@ $('#r-more').onclick=()=>openRank(G.shareEntry&&G.shareEntry.mode);
 const startHash=location.hash; // show('home') が #ranking を消す前に覚えておく
 bindSegs();S.preset=presetMatch();applySettings();show('home');requestAnimationFrame(drawTapes);
 renderAcct();
-if(startHash.startsWith('#ranking'))openRank(startHash.split('/')[1]);
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#ranking')&&screen!=='game')openRank(location.hash.split('/')[1])});
+if(/^#(ranking|records)/.test(startHash))openRank(startHash.split('/')[1],startHash.startsWith('#records')?'mine':'all');
+addEventListener('hashchange',()=>{const h=location.hash;if(/^#(ranking|records)/.test(h)&&screen!=='game')openRank(h.split('/')[1],h.startsWith('#records')?'mine':'all')});
 // オフラインでも遊べるように、サービスワーカーで本体と画像を保存しておく（https か localhost のときだけ）
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 if(ONLINE&&acct)api('me').then(d=>{if(d.name!==acct.name)setAcct({...acct,name:d.name});flushPending()}).catch(()=>{});
